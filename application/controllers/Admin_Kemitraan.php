@@ -482,6 +482,13 @@ class Admin_Kemitraan extends Admin_Controller {
 
         $mulai   = $this->input->post('periode_mulai', TRUE);
         $selesai = $this->input->post('periode_selesai', TRUE);
+        // KKN juga wajib berperiode (sama seperti saat diajukan): periode kosong mengunci laporan
+        // akhir dan sertifikat KKN selamanya.
+        if ($row->jenis === 'kkn' && (trim((string) $mulai) === '' || trim((string) $selesai) === '')) {
+            $this->session->set_flashdata('error', 'Periode mulai dan selesai wajib diisi untuk KKN.');
+            redirect('Admin_Kemitraan/ubah/' . (int) $id);
+            return;
+        }
         if ($selesai < $mulai) {
             $this->session->set_flashdata('error', 'Periode selesai tidak boleh mendahului periode mulai.');
             redirect('Admin_Kemitraan/ubah/' . (int) $id);
@@ -498,7 +505,8 @@ class Admin_Kemitraan extends Admin_Controller {
             return;
         }
 
-        $divisi_atau_tema = $this->input->post('divisi_atau_tema', TRUE);
+        // Tema KKN tidak ada di formulir; tanpa ini setiap simpan menghapusnya.
+        $divisi_atau_tema = $row->jenis === 'kkn' ? $row->divisi_atau_tema : $this->input->post('divisi_atau_tema', TRUE);
 
         // Divisi tetap harus NYATA - kalau tidak, papan slot dan hitungan
         // terisinya menunjuk ke nama yang tidak pernah ada, dan angkanya

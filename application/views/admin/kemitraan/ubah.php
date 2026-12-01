@@ -79,9 +79,9 @@ $label = 'mb-1.5 block text-xs font-bold text-gray-900 dark:text-white';
             <input id="u-hp" name="no_hp" type="tel" value="<?= html_escape($row->no_hp) ?>" required maxlength="15" class="<?= $isian ?>">
         </div>
         <?php
-        // Tema Kegiatan dan Periode DIHILANGKAN untuk KKN - lihat alasan
-        // lengkap di pages/kemitraan_portal/daftar.php (permintaan user
-        // 21 Agt 2026).
+        // Tema Kegiatan tidak disunting di sini untuk KKN (permintaan user 21 Agt 2026), tapi
+        // PERIODE tetap tampil untuk KKN: tanpa isian ini setiap simpan menghapus periode KKN, lalu
+        // laporan akhir dan sertifikat terkunci selamanya (temuan KKN UMNU Kebumen, 1 Des 2026).
         ?>
         <?php if ($row->jenis === 'magang'): ?>
         <div>
@@ -96,6 +96,7 @@ $label = 'mb-1.5 block text-xs font-bold text-gray-900 dark:text-white';
                     <?php endforeach; ?>
                 </select>
         </div>
+        <?php endif; ?>
         <div>
             <label for="u-mulai" class="<?= $label ?>">Periode Mulai</label>
             <input id="u-mulai" name="periode_mulai" type="date" value="<?= html_escape($row->periode_mulai) ?>" required class="<?= $isian ?>">
@@ -108,7 +109,6 @@ $label = 'mb-1.5 block text-xs font-bold text-gray-900 dark:text-white';
         <div class="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300" data-kkn-susulan>
             <b>Input susulan.</b> Periode sudah lewat saat diajukan. Alasan dari universitas: <?= html_escape($row->alasan_susulan) ?>
         </div>
-        <?php endif; ?>
         <?php endif; ?>
     </div>
 
