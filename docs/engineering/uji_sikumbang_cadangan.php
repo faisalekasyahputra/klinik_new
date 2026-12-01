@@ -210,5 +210,42 @@ if ($kode_mentah !== 200 || empty($amplop['error'])) {
 }
 
 // ---------------------------------------------------------------------------
+echo "\n9. Balasan 200 yang bukan JSON (halaman HTML/blokir): gagal, cache bagus tidak ditimpa\n";
+// ---------------------------------------------------------------------------
+/* /cari_rumah production 1 Des 2026: hulu menjawab server production dengan
+   balasan 2xx yang bukan data. Dulu balasan itu ditulis ke cache dan dibaca
+   sebagai "sumber habis", jadi halaman berkata "Data Tidak Ditemukan" alih-alih
+   menyajikan cadangan basi atau pesan gagal. Beranda SIKUMBANG (HTML, 200)
+   dipakai sebagai tiruan; kalau ia bukan HTML 200, skenario dilewati. */
+$url_html = 'https://sikumbang.tapera.go.id/';
+$ch = curl_init($url_html);
+curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => TRUE, CURLOPT_TIMEOUT => 20]);
+$mentah = curl_exec($ch);
+$kode_mentah = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+if ($kode_mentah !== 200 || ! is_string($mentah) || json_decode($mentah) !== NULL) {
+    echo "  LEWAT Skenario 9 dilewati - beranda hulu bukan HTML ber-HTTP 200 (kode $kode_mentah).\n";
+} else {
+    $bendera9 = $dir . '/uji_html_gagal.flag';
+    $GLOBALS['bersih'][] = $bendera9;
+    @unlink($bendera9);
+    tulis_cache($cache, '{"data":["basi tapi berguna"]}', 7200);
+    $hasil = sikumbang_ambil($url_html, $cache, 3600, 20, 'uji_html');
+    cek($hasil === '{"data":["basi tapi berguna"]}', 'cadangan basi disajikan, bukan halaman HTML');
+    cek(file_get_contents($cache) === '{"data":["basi tapi berguna"]}', 'cache bagus tidak ditimpa HTML');
+    cek(file_exists($bendera9), 'HTML dicatat sebagai kegagalan');
+    @unlink($cache);
+    @unlink($bendera9);
+}
+
+// ---------------------------------------------------------------------------
+echo "\n10. sikumbang_data: JSON tanpa kunci `data` = gagal, bukan sumber habis\n";
+// ---------------------------------------------------------------------------
+tulis_cache($cache, '{"pesan":"bukan daftar"}', 10);
+cek(sikumbang_data(URL_MATI, $cache, 3600) === [[], TRUE], 'tanpa `data`: gagal TRUE');
+tulis_cache($cache, '{"data":[]}', 10);
+cek(sikumbang_data(URL_MATI, $cache, 3600) === [[], FALSE], '`data` kosong: sumber habis, gagal FALSE');
+@unlink($cache);
+
+// ---------------------------------------------------------------------------
 echo "\n=== {$GLOBALS['total']} pemeriksaan, {$GLOBALS['gagal']} merah ===\n";
 exit($GLOBALS['gagal'] === 0 ? 0 : 1);

@@ -132,7 +132,10 @@ if ( ! function_exists('sikumbang_ambil')) {
                pernah terpakai. */
             if ($ok) {
                 $urai = json_decode($balasan, TRUE);
-                $ok = ! (is_array($urai) && ! empty($urai['error']));
+                /* Harus JSON. Balasan 200 berupa halaman HTML (blokir/tantangan) dulu
+                   tertulis ke cache dan menimpa cache bagus; terlihat di /cari_rumah
+                   production 1 Des 2026 sebagai "Data Tidak Ditemukan". */
+                $ok = is_array($urai) && empty($urai['error']);
                 // NIK pembeli per unit (nikPemilik/nikBooking di blok bangunan) tidak dipakai aplikasi:
                 // dibuang sebelum menyentuh cache.
                 if ($ok && is_array($urai)) {
@@ -178,7 +181,9 @@ if ( ! function_exists('sikumbang_data')) {
         if ($balasan === NULL) { return [[], TRUE]; }
 
         $urai = json_decode($balasan, TRUE);
-        return [isset($urai['data']) && is_array($urai['data']) ? $urai['data'] : [], FALSE];
+        // Tanpa kunci `data` berarti balasannya bukan daftar: gagal, bukan "sumber habis".
+        if ( ! isset($urai['data']) || ! is_array($urai['data'])) { return [[], TRUE]; }
+        return [$urai['data'], FALSE];
     }
 }
 
