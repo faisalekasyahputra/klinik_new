@@ -679,6 +679,9 @@ class Index extends MY_Controller {
 	{
 		$datacontent['judul']='';
 		$datacontent['halaman_ukuran'] = self::HALAMAN_UKURAN;
+		// Dipakai cadangan browser di cari_rumah.php, yang meniru lokasi_tersaring().
+		$datacontent['sik_bongkah'] = self::SIK_BONGKAH;
+		$datacontent['sik_maks_bongkah'] = self::SIK_MAKS_BONGKAH;
 		$datacontent['kabupaten_kota_jateng'] = [
 			"3301" => "Kabupaten Cilacap",
 			"3302" => "Kabupaten Banyumas",
