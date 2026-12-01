@@ -247,6 +247,19 @@ try {
     $cek(strpos($halA, 'kkn_upload_laporan/') === FALSE && strpos($halB, 'kkn_upload_laporan/') !== FALSE,
         'Formulir laporan tidak ditawarkan sebelum Diterima, ditawarkan sesudah Diterima dan periode lewat');
 
+    // Ubah oleh admin dulu menghapus periode dan tema KKN (isiannya hanya tampil untuk magang), lalu
+    // laporan akhir dan sertifikat terkunci selamanya (KKN UMNU Kebumen, 1 Des 2026).
+    $ubahKkn = $kkn($idU, '2026-01-01', '2026-02-01', 'Diterima');
+    [, $hal] = $http($jAdm, 'Admin_Kemitraan/ubah/' . $ubahKkn);
+    $cek(strpos($hal, 'name="periode_mulai"') !== FALSE && strpos($hal, 'name="periode_selesai"') !== FALSE, 'Formulir Ubah admin menampilkan isian periode untuk KKN');
+    $isiUbah = ['instansi_asal' => "{$tag} Kampus", 'no_hp' => '081234567890', 'jurusan' => 'Penanggung jawab'];
+    $kirim($jAdm, 'Admin_Kemitraan/simpan_ubah/' . $ubahKkn, $isiUbah + ['periode_mulai' => '2026-01-05', 'periode_selesai' => '2026-02-10']);
+    $cek($nilai("SELECT CONCAT(periode_mulai, ' ', periode_selesai, ' ', divisi_atau_tema) FROM kkn_magang_pendaftaran WHERE id={$ubahKkn}") === "2026-01-05 2026-02-10 Tema {$tag}",
+        'Simpan Ubah KKN menyimpan periode baru dan tidak menghapus tema KKN');
+    $kirim($jAdm, 'Admin_Kemitraan/simpan_ubah/' . $ubahKkn, $isiUbah + ['periode_mulai' => '', 'periode_selesai' => '']);
+    $cek($nilai("SELECT CONCAT(periode_mulai, ' ', periode_selesai) FROM kkn_magang_pendaftaran WHERE id={$ubahKkn}") === '2026-01-05 2026-02-10',
+        'Simpan Ubah KKN dengan periode kosong ditolak, periode lama tetap');
+
     // === BUTIR 4: roster terkunci setelah tanggal sertifikat ditetapkan ===
     echo "\n-- Butir 4: roster terkunci oleh tanggal sertifikat --\n";
     $ros = $kkn($idU, '2026-01-01', '2026-02-01', 'Diterima');
