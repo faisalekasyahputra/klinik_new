@@ -262,6 +262,15 @@ cek(preg_match('/\$baris\s*===\s*NULL\s*\)\s*\{\s*\$gagal\s*=\s*TRUE\s*;/', $ctr
     'Cabang NULL MENYALAKAN penanda gagal, bukan sekadar berhenti');
 cek(substr_count($ctrl, 'if ($gagal && ! $list_final)') === 2,
     'cari_wil() dan load_more() dua-duanya membaca penanda itu');
+/* Cadangan browser (1 Des 2026): WAF SIKUMBANG menolak IP server production, jadi
+   penanda gagal harus memicu pengambilan langsung dari browser, bukan berhenti. */
+cek(preg_match("/gagal-jaringan -->'\\) !== -1\\) \\{\\s*muatLangsung\\(/", $view) === 1,
+    'Penanda gagal memicu cadangan langsung dari browser');
+cek(preg_match('/esc\(row\.namaPerumahan\)/', $view) === 1 && strpos($view, 'innerHTML') === FALSE,
+    'Kartu cadangan meng-escape teks dari SIKUMBANG');
+cek(strpos($view, "'https://sikumbang.tapera.go.id'") !== FALSE
+    && preg_match('/\^https:\\\\\/\\\\\/sikumbang\\\\\.tapera\\\\\.go\\\\\.id\\\\\/public/', $view) === 1,
+    'Foto cadangan hanya dari /public/ milik SIKUMBANG');
 
 // ---------------------------------------------------------------------------
 // Skenario 6 - keterangan A2 ada di layar dan punya kedua rumusan.
