@@ -739,11 +739,17 @@ $GLOBALS['db']->query('DELETE FROM srp2_direktori_pengembang WHERE id = ' . (int
 $GLOBALS['db']->query("DELETE FROM srp2_direktori_pengembang WHERE nama_perusahaan LIKE 'UJI SRP2 %'");
 
 
+// Hanya akun milik putaran INI. Sisa putaran lain yang terhenti (mis. MySQL mati di tengah
+// jalan) bukan kegagalan pembersihan putaran ini; dulu LIKE 'uji_bang_%' membuat setiap putaran
+// sesudahnya merah selamanya. Sisa seperti itu dilaporkan terpisah supaya tetap terlihat.
+$akun_putaran = array_map('intval', $GLOBALS['users']) ?: [0];
 bersihkan();
 $GLOBALS['regs'] = $GLOBALS['users'] = $GLOBALS['sertifikat'] = [];
 cek((int) nilai('SELECT COUNT(*) c FROM srp2_direktori_pengembang WHERE nama_perusahaan LIKE ?', [CAP . '%']) === 0
-    && (int) nilai('SELECT COUNT(*) c FROM usr_akun WHERE email LIKE ?', ['uji_bang_%']) === 0,
+    && (int) nilai('SELECT COUNT(*) c FROM usr_akun WHERE id IN (' . implode(',', $akun_putaran) . ')') === 0,
     'Data uji dibersihkan');
+$sisa_lama = (int) nilai('SELECT COUNT(*) c FROM usr_akun WHERE email LIKE ?', ['uji_bang_%']);
+if ($sisa_lama > 0) { echo "  CATATAN $sisa_lama akun uji_bang_% sisa putaran terdahulu yang terhenti; hapus beserta srp2_pengajuan/srp2_dokumen-nya\n"; }
 
 echo "\nRINGKASAN: {$GLOBALS['uji_total']} pemeriksaan, {$GLOBALS['uji_gagal']} gagal\n";
 exit($GLOBALS['uji_gagal'] > 0 ? 1 : 0);

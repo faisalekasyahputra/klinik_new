@@ -448,6 +448,12 @@ try {
     /* ============================================================== G8 */
     echo "\n== G8. Daftar isi direktori\n";
     $dirs = ['assets/', 'assets/cache_foto/', 'assets/dokumen/unggahan/', 'assets/img/pengembang/unggahan/', 'assets/img/program/unggahan/', 'assets/uploads/', 'assets/cache_foto'];
+    // Folder yang belum ada (mis. assets/uploads/ peninggalan, masih bisa ada di server lama) dijawab 404 dan
+    // tidak menguji apa pun. Buat dulu supaya aturan 403 untuk direktori sungguh teruji, lalu hapus lagi.
+    foreach ($dirs as $d) {
+        $p = FCPATH . rtrim($d, '/');
+        if ( ! is_dir($p) && @mkdir($p, 0755, TRUE)) { $bersih[] = fn() => @rmdir($p); }
+    }
     $kode = [];
     foreach ($dirs as $d) { $kode[$d] = minta($jt, $d)['kode']; }
     cek(array_unique(array_values($kode)) === [403], 'Direktori di bawah assets/ dijawab 403, bukan daftar isi (' . json_encode($kode) . ')');

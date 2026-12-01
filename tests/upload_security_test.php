@@ -66,7 +66,8 @@ register_shutdown_function(function () use ($tmp) {
 function berkas($nama, $isi) { global $tmp; $p = $tmp . DIRECTORY_SEPARATOR . $nama; file_put_contents($p, $isi); return $p; }
 
 // ------------------------------------------------------------------ bahan uji
-check(function_exists('imagecreatetruecolor'), 'Uji butuh ekstensi GD');
+check(function_exists('imagecreatetruecolor') && function_exists('imagejpeg'),
+    'Uji butuh GD dengan JPEG. Jalankan dengan C:\\xampp\\php\\php.exe, bukan php Herd di PATH (GD-nya tanpa imagejpeg), lihat AGENTS.md');
 $im = imagecreatetruecolor(40, 30); ob_start(); imagejpeg($im); $JPG = ob_get_clean(); ob_start(); imagepng($im); $PNG = ob_get_clean();
 $PDF_BERSIH = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R/OpenAction[3 0 R/Fit]>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n";
 function pdf_objstm($isi) { $z = gzcompress($isi); return "%PDF-1.5\n5 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length " . strlen($z) . " >>\nstream\n" . $z . "\nendstream\nendobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"; }

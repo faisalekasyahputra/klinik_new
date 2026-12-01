@@ -333,8 +333,11 @@ try {
     echo "\n== R7. Batas laju formulir aduan\n";
     $kunci_ip_aduan = hash('sha256', "aduan_kirim_ip:ip:$IP");
     pinjam_ember($kunci_ip_aduan);
-    $push_hidup = is_dir(APP_ROOT . '/vendor/minishlink');
-    if (cek( ! $push_hidup, 'PRASYARAT: paket Web Push tidak terpasang di lokal (kiriman aduan uji tidak memicu push ke perangkat sungguhan)')) {
+    // Push hanya berjalan bila paket terpasang DAN kunci VAPID terisi (sama dengan Web_push_service::configured()).
+    // Paket saja tanpa kunci tidak mengirim apa pun, jadi tidak perlu menghalangi uji.
+    $push_hidup = is_dir(APP_ROOT . '/vendor/minishlink')
+        && trim((string) getenv('WEB_PUSH_VAPID_PUBLIC_KEY')) !== '' && trim((string) getenv('WEB_PUSH_VAPID_PRIVATE_KEY')) !== '';
+    if (cek( ! $push_hidup, 'PRASYARAT: Web Push tidak aktif di lokal (paket atau kunci VAPID kosong), supaya kiriman aduan uji tidak memicu push ke perangkat sungguhan')) {
         [$Wa, $ea] = akun_baru('Pelapor Beruntun');
         $ja = masuk_halaman($ea, $SANDI);
         $kode = [];

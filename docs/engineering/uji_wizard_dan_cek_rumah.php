@@ -182,8 +182,10 @@ register_shutdown_function('selesai', NULL);
 
 /* Batas laju milik skrip ini sendiri. Bentuk kunci sha256("<policy>:<dimensi>:<nilai>")
    sesuai Rate_limiter::resolve() - bukan "<policy>:<ip>" seperti harness lama,
-   yang DELETE-nya tidak pernah mengenai baris apa pun. */
-foreach (['127.0.0.1', '::1'] as $ip) {
+   yang DELETE-nya tidak pernah mengenai baris apa pun. `localhost` di Windows
+   masuk sebagai ::1 dan Rate_limiter menghitung IPv6 per blok /64, jadi kunci
+   yang sungguh terisi berakhiran 0000000000000000/64, bukan ::1. */
+foreach (['127.0.0.1', '::1', '0000000000000000/64'] as $ip) {
     /* `warga_submit` WAJIB ikut: dimensinya ip+account+object (5 per 3600 dtk),
        dan dimensi IP itu yang tersentuh lintas jalan walau tiap jalan memakai
        akun dan draft yang baru. Tanpa baris ini, harness hijau pada jalan
@@ -191,7 +193,7 @@ foreach (['127.0.0.1', '::1'] as $ip) {
        menuduh fitur padahal pengamannya yang bekerja. */
     foreach (['register', 'simperum_lookup', 'warga_lookup', 'rtlh_cek', 'rtlh_cek_harian',
               'warga_submit', 'warga_start_revision', 'admin_queue_decision',
-              'rtlh_cek_anon'] as $p) {
+              'rtlh_cek_anon', 'otp_kirim_ip', 'otp_salah_ip'] as $p) {
         $db->jalan('DELETE FROM sys_batas_laju WHERE kunci = ?', [hash('sha256', $p . ':ip:' . $ip)]);
     }
 }
