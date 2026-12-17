@@ -102,3 +102,45 @@ $awalan = (string) ($row->awalan_nomor_sertifikat ?? '');
         </table>
     </div>
 </div>
+
+<?php /* Dosen Pembimbing Lapangan (migrasi 091) - diunggah universitas sendiri lewat dashboard-nya
+         (KemitraanPortal::kkn_upload_dpl), admin di sini cuma melihat daftar dan piagamnya,
+         permintaan user; sebelumnya admin tidak punya jalan melihat DPL sama sekali. */ ?>
+<div class="kartu-admin overflow-hidden mt-6">
+    <?php $this->load->view('admin/components/kepala_tabel', ['kt_judul' => 'Daftar Dosen Pembimbing (DPL)', 'kt_jumlah' => count($dpl), 'kt_keterangan' => '<span class="text-xs">Diunggah oleh universitas sendiri lewat dashboard KKN-nya.</span>']); ?>
+    <div class="overflow-x-auto aksi-tetap">
+        <table class="w-full text-left text-sm whitespace-nowrap">
+            <thead class="bg-gray-50 dark:bg-black/20 text-gray-500 dark:text-brand-muted text-xs font-bold uppercase tracking-wider">
+                <tr>
+                    <th class="px-4 py-3">Nama</th>
+                    <th class="px-4 py-3">Nomor piagam</th>
+                    <th class="px-4 py-3 text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200 dark:divide-white/5 text-gray-700 dark:text-gray-300">
+                <?php if (empty($dpl)): ?>
+                <tr>
+                    <td colspan="3" class="px-4 py-12 text-center text-gray-500 dark:text-brand-muted">
+                        <div class="flex flex-col items-center justify-center">
+                            <div class="w-16 h-16 mb-4 rounded-full bg-gray-100 dark:bg-white/5 flex items-center justify-center text-3xl text-gray-300 dark:text-white/20">
+                                <i class="ph ph-chalkboard-teacher"></i>
+                            </div>
+                            <p>Daftar dosen pembimbing belum diunggah universitas.</p>
+                        </div>
+                    </td>
+                </tr>
+                <?php else: foreach ($dpl as $d):
+                    $nomor_dpl = ! empty($row->awalan_nomor_sertifikat)
+                        ? $row->awalan_nomor_sertifikat . '.DPL.' . sprintf('%02d', (int) $d->urut)
+                        : '600.2/69.D' . (int) $d->id;
+                ?>
+                <tr>
+                    <td class="px-4 py-3 text-gray-900 dark:text-white"><?= html_escape($d->nama) ?></td>
+                    <td class="px-4 py-3 tabular-nums text-gray-900 dark:text-white"><?= html_escape($nomor_dpl) ?></td>
+                    <td class="px-4 py-2 text-right"><a href="<?= base_url('Admin_Kemitraan/pratinjau_sertifikat_dpl/' . (int) $d->id) ?>" data-file-view data-file-title="Piagam <?= html_escape($d->nama) ?> (<?= html_escape($nomor_dpl) ?>)" target="_blank" rel="noopener" class="tombol-aksi"><i class="ph ph-certificate" aria-hidden="true"></i><span>Lihat sertifikat</span></a></td>
+                </tr>
+                <?php endforeach; endif; ?>
+            </tbody>
+        </table>
+    </div>
+</div>

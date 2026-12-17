@@ -413,6 +413,11 @@ class Admin_Kemitraan extends Admin_Controller {
         $data['peserta'] = $this->db->where('pendaftaran_id', (int) $id)
             ->order_by('id', 'ASC')->get('kkn_peserta')->result();
         $data['nomor'] = $this->nomor_sertifikat_kkn((int) $id);
+        // Dosen Pembimbing Lapangan (migrasi 091) - diunggah universitas lewat dashboard-nya
+        // sendiri (KemitraanPortal::kkn_upload_dpl); admin cuma perlu MELIHAT daftarnya dan
+        // piagamnya di sini, permintaan user, sejajar dengan tabel Daftar Peserta di bawah.
+        $data['dpl'] = $this->db->where('pendaftaran_id', (int) $id)
+            ->order_by('urut', 'ASC')->get('kkn_dpl')->result();
         $this->render_admin('admin/kemitraan/peserta', $data);
     }
 
@@ -727,6 +732,41 @@ class Admin_Kemitraan extends Admin_Controller {
         $nomor = $this->nomor_sertifikat_kkn((int) $data->pendaftaran_id)[(int) $data->id_peserta]->nomor;
         $this->load->library('cetak_sertifikat_kkn');
         if ( ! $this->cetak_sertifikat_kkn->kirim($data, $nomor)) { show_404(); }
+    }
+
+    /** Nomor piagam DPL: awalan KKN + ".DPL." + urut, sejajar dengan nomor_sertifikat_kkn() peserta.
+     *  Disalin dari KemitraanPortal::nomor_piagam_dpl() (milik universitas) - kedua sisi memakai
+     *  aturan penomoran yang sama, hanya gerbang otorisasinya yang beda. */
+    private function nomor_piagam_dpl($row, $dpl)
+    {
+        return ! empty($row->awalan_nomor_sertifikat)
+            ? $row->awalan_nomor_sertifikat . '.DPL.' . sprintf('%02d', (int) $dpl->urut)
+            : '600.2/69.D' . (int) $dpl->id;
+    }
+
+    /** Data cetak piagam DPL dalam bentuk yang dipahami Cetak_sertifikat_kkn. */
+    private function data_piagam_dpl($row, $dpl)
+    {
+        return (object) ['nama_peserta' => $dpl->nama, 'nim' => 'dpl-' . (int) $dpl->urut, 'instansi_asal' => $row->instansi_asal,
+            'tanggal_sertifikat' => $row->tanggal_sertifikat, 'dpl' => TRUE];
+    }
+
+    /**
+     * Lihat piagam satu DPL dari halaman Peserta KKN, sejajar dengan pratinjau_sertifikat() peserta:
+     * boleh dilihat sebelum tanggal terbit ditetapkan (tanggal tercetak = hari ini) supaya admin bisa
+     * mengecek nomor dan nama sebelum diterbitkan. Permintaan user - admin sebelumnya tidak punya
+     * jalan melihat daftar maupun piagam dosen pembimbing sama sekali, hanya peserta.
+     */
+    public function pratinjau_sertifikat_dpl($dpl_id = NULL)
+    {
+        if ( ! is_numeric($dpl_id)) { show_404(); }
+        $dpl = $this->db->select('kkn_dpl.*, kkn_magang_pendaftaran.instansi_asal, kkn_magang_pendaftaran.tanggal_sertifikat,
+                kkn_magang_pendaftaran.awalan_nomor_sertifikat')
+            ->from('kkn_dpl')->join('kkn_magang_pendaftaran', 'kkn_magang_pendaftaran.id = kkn_dpl.pendaftaran_id')
+            ->where(['kkn_dpl.id' => (int) $dpl_id, 'kkn_magang_pendaftaran.jenis' => 'kkn'])->get()->row();
+        if ( ! $dpl) { show_404(); }
+        $this->load->library('cetak_sertifikat_kkn');
+        if ( ! $this->cetak_sertifikat_kkn->kirim($this->data_piagam_dpl($dpl, $dpl), $this->nomor_piagam_dpl($dpl, $dpl))) { show_404(); }
     }
 
     /**
