@@ -274,7 +274,7 @@
                                  lewat posisi layar. Dua kolom sandinya `inline-block`. */ ?>
                         <template x-teleport="body">
                         <div x-show="resetOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center whitespace-normal bg-black/50 p-4" @keydown.escape.window="resetOpen = false">
-                            <div @click.outside="resetOpen = false" class="w-full max-w-md rounded-3xl bg-white dark:bg-brand-card p-6 text-left shadow-xl" x-data="{ sandi: '', ulang: '' }">
+                            <div @click.outside="resetOpen = false" class="w-full max-w-md rounded-3xl bg-white dark:bg-brand-card p-6 text-left shadow-xl" x-data="{ sandi: '', ulang: '', lihatSandi: false, lihatUlang: false }">
                                 <h3 class="text-lg font-bold text-gray-900 dark:text-white">Reset sandi</h3>
                                 <p class="mt-1 mb-4 text-xs text-gray-500 dark:text-brand-muted break-words">
                                     Untuk <span class="font-bold text-gray-700 dark:text-gray-300"><?= html_escape($u->email) ?></span>.
@@ -288,15 +288,25 @@
                                         <label class="mb-1 block text-xs font-bold text-gray-600 dark:text-brand-muted">Sandi baru</label>
                                         <?php /* minlength 8 = ambang yang sama dengan reset_sandi() di server.
                                                  Sengaja cuma cermin, bukan pengganti: gerbangnya tetap di server. */ ?>
-                                        <input type="password" name="password" x-model="sandi" required minlength="8" autocomplete="new-password"
-                                               class="w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 px-3 py-2 text-sm text-gray-800 dark:text-gray-200">
+                                        <div class="relative">
+                                            <input :type="lihatSandi ? 'text' : 'password'" name="password" x-model="sandi" required minlength="8" autocomplete="new-password"
+                                                   class="w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 px-3 py-2 pr-10 text-sm text-gray-800 dark:text-gray-200">
+                                            <button type="button" @click="lihatSandi = !lihatSandi" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :aria-label="lihatSandi ? 'Sembunyikan sandi' : 'Tampilkan sandi'">
+                                                <i class="ph" :class="lihatSandi ? 'ph-eye-slash' : 'ph-eye'"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                     <div>
                                         <label class="mb-1 block text-xs font-bold text-gray-600 dark:text-brand-muted">Ulangi sandi baru</label>
                                         <?php /* Tanpa atribut name: konfirmasi tidak perlu sampai ke server,
                                                  dan sandi yang tidak dikirim tidak bisa bocor lewat log request. */ ?>
-                                        <input type="password" x-model="ulang" required minlength="8" autocomplete="new-password"
-                                               class="w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 px-3 py-2 text-sm text-gray-800 dark:text-gray-200">
+                                        <div class="relative">
+                                            <input :type="lihatUlang ? 'text' : 'password'" x-model="ulang" required minlength="8" autocomplete="new-password"
+                                                   class="w-full rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-white/5 px-3 py-2 pr-10 text-sm text-gray-800 dark:text-gray-200">
+                                            <button type="button" @click="lihatUlang = !lihatUlang" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :aria-label="lihatUlang ? 'Sembunyikan sandi' : 'Tampilkan sandi'">
+                                                <i class="ph" :class="lihatUlang ? 'ph-eye-slash' : 'ph-eye'"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                     <p x-show="ulang !== '' && sandi !== ulang" x-cloak class="text-xs font-bold text-red-600 dark:text-red-400">
                                         Kedua isian belum sama.
