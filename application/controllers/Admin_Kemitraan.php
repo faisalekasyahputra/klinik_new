@@ -770,6 +770,58 @@ class Admin_Kemitraan extends Admin_Controller {
     }
 
     /**
+     * Unduh semua piagam satu KKN (peserta dan DPL) sebagai satu ZIP - sejajar dengan
+     * KemitraanPortal::kkn_unduh_piagam() milik universitas, permintaan user supaya admin
+     * tidak perlu membuka "Lihat sertifikat" satu per satu untuk KKN beranggota ratusan
+     * peserta. Sengaja TIDAK memakai gerbang alasan_sertifikat_terkunci() seperti sisi
+     * universitas: sejalan dengan pratinjau_sertifikat()/pratinjau_sertifikat_dpl() di atas,
+     * admin boleh melihat/mengunduh piagam sebelum tanggal terbit ditetapkan (tanggal
+     * tercetak = hari ini) untuk mengecek nomor dan nama sebelum diterbitkan.
+     */
+    public function unduh_piagam($id = NULL)
+    {
+        if ( ! is_numeric($id)) { show_404(); }
+        $row = $this->db->get_where('kkn_magang_pendaftaran', ['id' => (int) $id, 'jenis' => 'kkn'])->row();
+        if ( ! $row) { show_404(); }
+
+        $peserta = $this->db->where('pendaftaran_id', (int) $row->id)->order_by('id', 'ASC')->get('kkn_peserta')->result();
+        $dpl = $this->db->where('pendaftaran_id', (int) $row->id)->order_by('urut', 'ASC')->get('kkn_dpl')->result();
+        if ( ! $peserta && ! $dpl) {
+            $this->session->set_flashdata('error', 'Belum ada peserta atau dosen pembimbing untuk diunduh piagamnya.');
+            redirect('Admin_Kemitraan/peserta/' . (int) $row->id);
+            return;
+        }
+
+        // ponytail: semua PDF dibangun dalam satu permintaan; roster dibatasi 2000 baris (Kkn_peserta_import).
+        @set_time_limit(300);
+        $this->load->library('cetak_sertifikat_kkn');
+        $nomor = $this->nomor_sertifikat_kkn((int) $row->id);
+        $bersih = function ($s) { return trim(preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) $s), '-') ?: 'tanpa-nama'; };
+        $berkas = [];
+        foreach ($peserta as $p) {
+            $data = (object) ['nama_peserta' => $p->nama, 'nim' => $p->nim, 'instansi_asal' => $row->instansi_asal, 'tanggal_sertifikat' => $row->tanggal_sertifikat];
+            $berkas['mahasiswa/' . $bersih($p->nim) . '-' . $bersih($p->nama) . '.pdf'] = $this->cetak_sertifikat_kkn->isi($data, $nomor[(int) $p->id]->nomor);
+        }
+        foreach ($dpl as $d) {
+            $berkas['dpl/' . sprintf('%02d', (int) $d->urut) . '-' . $bersih($d->nama) . '.pdf'] = $this->cetak_sertifikat_kkn->isi($this->data_piagam_dpl($row, $d), $this->nomor_piagam_dpl($row, $d));
+        }
+        if (in_array(FALSE, $berkas, TRUE)) { show_404(); }
+
+        $sementara = tempnam(sys_get_temp_dir(), 'piagam');
+        $zip = new ZipArchive();
+        if ($zip->open($sementara, ZipArchive::OVERWRITE) !== TRUE) { show_error('Gagal menyiapkan berkas ZIP.', 500); }
+        foreach ($berkas as $nama => $isi) { $zip->addFromString($nama, $isi); }
+        $zip->close();
+        $isi = file_get_contents($sementara);
+        @unlink($sementara);
+
+        $this->catat_audit('piagam_kkn_diunduh_admin', 'Admin mengunduh semua piagam KKN ' . $row->instansi_asal, 'kkn_magang_pendaftaran', (string) $row->id,
+            ['peserta' => count($peserta), 'dpl' => count($dpl)]);
+        $this->load->helper('download');
+        force_download('piagam-kkn-' . (int) $row->id . '.zip', $isi, TRUE);
+    }
+
+    /**
      * Awalan nomor sertifikat satu KKN (permintaan dinas 7 Okt 2026, migrasi 079): "600.2/69 ditentukan admin
      * per periode, dua digit terakhir otomatis menempel di peserta". Kosong = kembali ke 600.2/69. + id peserta.
      * Untuk KKN yang belum Diterima; yang sudah Diterima menyimpannya bersama tanggal sertifikat (tanggal_sertifikat).
