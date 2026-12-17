@@ -10,11 +10,17 @@
 $csrf = '<input type="hidden" name="' . $this->security->get_csrf_token_name() . '" value="' . $this->security->get_csrf_hash() . '">';
 $lewat = ! empty($row->periode_selesai) && $row->periode_selesai < date('Y-m-d');
 $awalan = (string) ($row->awalan_nomor_sertifikat ?? '');
+// Tombol unduh semua piagam (ZIP) - permintaan user, sejajar dengan KemitraanPortal::kkn_unduh_piagam()
+// milik universitas; tidak ada apa-apanya diunduh kalau roster peserta maupun DPL masih kosong.
+$jh_aksi = '<a href="' . base_url('Admin_Kemitraan/sertifikat') . '" class="tombol-kedua"><span class="panah-sorot" aria-hidden="true"><i class="ph ph-caret-left"></i></span><span>Kembali</span></a>';
+if (count($peserta) + count($dpl) > 0) {
+    $jh_aksi .= ' <a href="' . base_url('Admin_Kemitraan/unduh_piagam/' . (int) $row->id) . '" class="tombol-utama"><i class="ph ph-download-simple" aria-hidden="true"></i><span>Unduh Semua Piagam (ZIP)</span></a>';
+}
 ?>
 <?php $this->load->view('admin/components/judul_halaman', [
     'jh_judul' => 'Peserta KKN',
     'jh_deskripsi' => html_escape($row->instansi_asal) . ' &middot; ' . html_escape($row->divisi_atau_tema ?: '(tanpa keterangan)'),
-    'jh_aksi' => '<a href="' . base_url('Admin_Kemitraan/sertifikat') . '" class="tombol-kedua"><span class="panah-sorot" aria-hidden="true"><i class="ph ph-caret-left"></i></span><span>Kembali</span></a>',
+    'jh_aksi' => $jh_aksi,
 ]); ?>
 
 <?php /* Dirapikan 7 Okt 2026 atas permintaan user: dua kartu sama tinggi (tanpa celah), isian awalan dan tanggal
