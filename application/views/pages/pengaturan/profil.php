@@ -221,20 +221,35 @@ $petunjuk = 'mt-1 text-xs text-gray-500 dark:text-brand-muted';
                     <p class="mt-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"><?= html_escape($pesan_ganti_sandi) ?></p>
                     <?php endif; ?>
                     <p class="<?= $petunjuk ?>">Kosongkan kalau tidak ingin mengubah. Minimal 8 karakter, ada huruf besar, angka, dan simbol.</p>
-                    <div class="mt-2 grid items-start gap-x-4 gap-y-3 sm:grid-cols-3">
+                    <div class="mt-2 grid items-start gap-x-4 gap-y-3 sm:grid-cols-3" x-data="{ lihatSekarang: false, lihatBaru: false, lihatUlang: false }">
                         <?php if ( ! empty($user->kata_sandi)): ?>
                         <div>
                             <label for="sandi-sekarang" class="<?= $label ?>">Password saat ini</label>
-                            <input type="password" id="sandi-sekarang" name="current_password" autocomplete="current-password" class="<?= $isian ?>">
+                            <div class="relative">
+                                <input :type="lihatSekarang ? 'text' : 'password'" id="sandi-sekarang" name="current_password" autocomplete="current-password" class="<?= $isian ?> pr-10">
+                                <button type="button" @click="lihatSekarang = !lihatSekarang" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :aria-label="lihatSekarang ? 'Sembunyikan sandi' : 'Tampilkan sandi'">
+                                    <i class="ph" :class="lihatSekarang ? 'ph-eye-slash' : 'ph-eye'"></i>
+                                </button>
+                            </div>
                         </div>
                         <?php endif; ?>
                         <div>
                             <label for="sandi-baru" class="<?= $label ?>">Password baru</label>
-                            <input type="password" id="sandi-baru" name="password" autocomplete="new-password" class="<?= $isian ?>">
+                            <div class="relative">
+                                <input :type="lihatBaru ? 'text' : 'password'" id="sandi-baru" name="password" autocomplete="new-password" class="<?= $isian ?> pr-10">
+                                <button type="button" @click="lihatBaru = !lihatBaru" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :aria-label="lihatBaru ? 'Sembunyikan sandi' : 'Tampilkan sandi'">
+                                    <i class="ph" :class="lihatBaru ? 'ph-eye-slash' : 'ph-eye'"></i>
+                                </button>
+                            </div>
                         </div>
                         <div>
                             <label for="sandi-ulang" class="<?= $label ?>">Ulangi password baru</label>
-                            <input type="password" id="sandi-ulang" name="password_confirm" autocomplete="new-password" class="<?= $isian ?>">
+                            <div class="relative">
+                                <input :type="lihatUlang ? 'text' : 'password'" id="sandi-ulang" name="password_confirm" autocomplete="new-password" class="<?= $isian ?> pr-10">
+                                <button type="button" @click="lihatUlang = !lihatUlang" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :aria-label="lihatUlang ? 'Sembunyikan sandi' : 'Tampilkan sandi'">
+                                    <i class="ph" :class="lihatUlang ? 'ph-eye-slash' : 'ph-eye'"></i>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
