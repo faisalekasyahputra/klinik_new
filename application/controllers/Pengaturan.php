@@ -515,6 +515,10 @@ class Pengaturan extends MY_Controller {
         }
         if (!$valid_password) {
             $this->rate_limit_hit('profile_password', $konteks_laju);
+            // Sejajar dengan ekspor_data_ditolak/hapus_akun_ditolak - sebelum ini, percobaan
+            // menebak password lewat formulir ini sendiri sama sekali tidak terlihat di Jejak
+            // Audit, padahal dua aksi sensitif lain di controller ini sudah dicatat.
+            $this->catat_audit('profil_ditolak', 'Verifikasi sandi untuk perubahan profil gagal', 'usr_akun', (string) $user_id);
             $this->session->set_flashdata('error', 'Password saat ini salah.');
             redirect('akun/profil');
             return;
@@ -671,7 +675,27 @@ class Pengaturan extends MY_Controller {
             $data = array_merge($data, $this->Auth_model->password_lifetime_fields());
         }
 
+        // Kolom apa saja yang BENAR-BENAR berubah (dibanding $user yang dibaca sebelum formulir
+        // ini menyentuhnya) - nama/no_hp selalu ada di $data walau isinya sama persis dengan
+        // sebelumnya, jadi tidak bisa dipakai apa adanya sebagai daftar "yang diubah". Nilai sandi
+        // dan NIK sengaja TIDAK pernah ikut ke jejak audit, hanya penandanya.
+        $label_kolom = ['nama' => 'nama', 'no_hp' => 'no. HP', 'nama_pengguna' => 'username',
+            'nim' => 'NIM', 'tempat_lahir' => 'tempat lahir', 'tanggal_lahir' => 'tanggal lahir',
+            'jurusan' => 'jurusan', 'instansi_asal' => 'instansi asal'];
+        $diubah = [];
+        foreach ($label_kolom as $kolom => $label) {
+            if (array_key_exists($kolom, $data) && (string) ($data[$kolom] ?? '') !== (string) ($user->$kolom ?? '')) {
+                $diubah[] = $label;
+            }
+        }
+        if (isset($data['kata_sandi'])) { $diubah[] = 'password'; }
+        if (isset($data['nik'])) { $diubah[] = 'NIK'; }
+
         $this->User_model->update_user($user_id, $data);
+
+        if ($diubah) {
+            $this->catat_audit('profil_diubah', 'Memperbarui profil akun sendiri: ' . implode(', ', $diubah), 'usr_akun', (string) $user_id);
+        }
 
         if (isset($data['kata_sandi'])) {
             $this->session->unset_userdata('password_change_required');
