@@ -489,6 +489,37 @@ class Pengaturan extends MY_Controller {
     public function update_profile() {
         $user_id = $this->get_user_id();
 
+        // Bukti kepemilikan WAJIB untuk SELURUH perubahan profil (bukan cuma ganti password) -
+        // keputusan user 28 Des 2026 sesudah temuan pentest: nama, username, no. HP, dan identitas
+        // akademik (NIM, instansi, jurusan) sebelumnya tersimpan tanpa current_password sama
+        // sekali, jadi sesi yang dibajak (XSS, komputer bersama) bisa mengubah data profil tanpa
+        // tahu sandinya. Dibatasi seperti login: hanya percobaan GAGAL yang dihitung, per akun dan
+        // per IP, supaya formulir ini tidak jadi orakel penebak sandi bagi sesi yang dibajak.
+        $konteks_laju = ['account_id' => (int) $user_id];
+        $rate = $this->rate_limit_inspect('profile_password', $konteks_laju);
+        if (empty($rate['success']) || empty($rate['allowed'])) {
+            $this->rate_limit_reject($rate, 'Terlalu banyak percobaan password salah. Coba lagi nanti.');
+            return;
+        }
+        $current_password = (string) $this->input->post('current_password');
+        $user = $this->Auth_model->find_by_id($user_id);
+        // Akun tanpa sandi sama sekali (sandi lama dicabut saat email dibuktikan lewat Google,
+        // lihat User_model::check_google_user) tidak punya apa pun untuk diverifikasi di sini;
+        // sesinya hanya bisa berasal dari login Google, setara dengan isian sandi di onboarding.
+        $valid_password = $user && (empty($user->kata_sandi)
+            || password_verify($current_password, (string) $user->kata_sandi));
+        $this->load->library('sensitive_buffer');
+        $this->sensitive_buffer->wipe($current_password);
+        if (isset($_POST['current_password'])) {
+            $this->sensitive_buffer->wipe($_POST['current_password']);
+        }
+        if (!$valid_password) {
+            $this->rate_limit_hit('profile_password', $konteks_laju);
+            $this->session->set_flashdata('error', 'Password saat ini salah.');
+            redirect('akun/profil');
+            return;
+        }
+
         $username = html_escape($this->input->post('username'));
         $username = preg_replace('/\s+/', '', strtolower($username));
         $name     = html_escape($this->input->post('name'));
@@ -613,35 +644,9 @@ class Pengaturan extends MY_Controller {
         // yang menerima password apa pun.
         $password = $this->input->post('password');
         if (!empty($password)) {
-            // Bukti kepemilikan sebelum ganti password - roadmap T5 S13. Tanpa
-            // ini, sesi yang sempat dipakai orang lain (mis. komputer publik)
-            // bisa mengunci pemilik asli keluar tanpa perlu tahu sandi lamanya.
-            // Dibatasi seperti login: hanya percobaan GAGAL yang dihitung, per akun dan per IP,
-            // supaya formulir ini tidak jadi orakel penebak sandi bagi sesi yang dibajak (29 Sep 2026).
-            $konteks_laju = ['account_id' => (int) $user_id];
-            $rate = $this->rate_limit_inspect('profile_password', $konteks_laju);
-            if (empty($rate['success']) || empty($rate['allowed'])) {
-                $this->rate_limit_reject($rate, 'Terlalu banyak percobaan password salah. Coba lagi nanti.');
-                return;
-            }
-            $current_password = (string) $this->input->post('current_password');
-            $user = $this->Auth_model->find_by_id($user_id);
-            // Akun tanpa sandi sama sekali (sandi lama dicabut saat email dibuktikan lewat Google,
-            // lihat User_model::check_google_user) membuat sandi pertamanya di sini; sesinya hanya
-            // bisa berasal dari login Google, setara dengan isian sandi di onboarding.
-            $valid_password = $user && (empty($user->kata_sandi)
-                || password_verify($current_password, (string) $user->kata_sandi));
-            $this->load->library('sensitive_buffer');
-            $this->sensitive_buffer->wipe($current_password);
-            if (isset($_POST['current_password'])) {
-                $this->sensitive_buffer->wipe($_POST['current_password']);
-            }
-            if (!$valid_password) {
-                $this->rate_limit_hit('profile_password', $konteks_laju);
-                $this->session->set_flashdata('error', 'Password saat ini salah.');
-                redirect('akun/profil');
-                return;
-            }
+            // Kepemilikan sudah dibuktikan di gerbang current_password di awal method ini
+            // (berlaku untuk seluruh formulir, bukan cuma blok ini); yang tersisa di sini
+            // cuma aturan khusus ganti password itu sendiri.
             if (strlen($password) < 8 || !preg_match('/[A-Z]/', $password) ||
                 !preg_match('/[0-9]/', $password) || !preg_match('/[^A-Za-z0-9]/', $password)) {
                 $this->session->set_flashdata('error', 'Password baru harus minimal 8 karakter, mengandung huruf besar, angka, dan simbol.');
