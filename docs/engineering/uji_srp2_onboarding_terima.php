@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . '/application/helpers/env_berkas_helper.php'; // lokasi .env (luar akar dulu)
+require_once __DIR__ . '/_mfa_uji.php'; // kode MFA uji untuk login admin
 date_default_timezone_set('Asia/Jakarta'); // samakan dengan aplikasi (index.php)
 /**
  * Uji dua perbaikan SRP2 dari simulasi pengembang 27 Sep 2026:
@@ -69,7 +70,12 @@ try {
     $ea = "{$tag}_admin@example.test"; $h = password_hash($sandi, PASSWORD_BCRYPT);
     $db->query("INSERT INTO usr_akun (nama,email,kata_sandi,peran,status,profil_lengkap,email_verified_at,sandi_diganti_at,sandi_kedaluwarsa_at,created_at) VALUES ('Admin Uji','{$ea}','{$h}','admin','active',1,NOW(),NOW(),DATE_ADD(NOW(),INTERVAL 90 DAY),NOW())");
     $ja = $jar(); $http($ja, 'Auth/login');
-    $http($ja, 'Auth/do_login', ['email' => $ea, 'password' => $sandi, 'csrf_kpkp_token' => $csrf($ja)], TRUE);
+    [$bLoginA] = $http($ja, 'Auth/do_login', ['email' => $ea, 'password' => $sandi, 'csrf_kpkp_token' => $csrf($ja)], TRUE);
+    // Peran admin wajib MFA sejak 28 Des 2026 - kode uji dibaca dari application/cache/otp_uji/
+    // (lihat _mfa_uji.php), bukan email sungguhan.
+    if ((json_decode($bLoginA, TRUE)['status'] ?? '') === 'mfa_required') {
+        $http($ja, 'Auth/do_verifikasi_mfa', ['kode_mfa' => kode_mfa_uji($ea), 'csrf_kpkp_token' => $csrf($ja)], TRUE);
+    }
     $http($ja, 'Admin_Srp2/detail/' . $rid);
     [$b, $kode] = $http($ja, 'Admin_Srp2/proses/' . $rid, ['csrf_kpkp_token' => $csrf($ja), 'status' => 'Diterima']);
     $cek($kode === 200 && stripos($b, 'Error Number') === FALSE && stripos($b, 'Duplicate entry') === FALSE, 'Bentrok nama tidak menampilkan galat SQL mentah');

@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . '/application/helpers/env_berkas_helper.php'; // lokasi .env (luar akar dulu)
+require_once __DIR__ . '/_mfa_uji.php'; // kode MFA uji untuk login admin
 date_default_timezone_set('Asia/Jakarta'); // samakan dengan aplikasi (index.php)
 /**
  * Uji Ringkasan Kerja super admin (Admin_Dashboard).
@@ -65,6 +66,11 @@ $akun[] = $st->insert_id;
 $login = http('Auth/login');
 $t = preg_match('/name="csrf_kpkp_token" value="([^"]+)"/', $login, $m) ? $m[1] : '';
 $r = json_decode(http('Auth/do_login', ['csrf_kpkp_token' => $t, 'email' => $email, 'password' => SANDI], TRUE), TRUE);
+// Peran admin wajib MFA sejak 28 Des 2026 - kode uji dibaca dari application/cache/otp_uji/
+// (lihat _mfa_uji.php), bukan email sungguhan.
+if (($r['status'] ?? '') === 'mfa_required') {
+    $r = json_decode(http('Auth/do_verifikasi_mfa', ['csrf_kpkp_token' => $t, 'kode_mfa' => kode_mfa_uji($email)], TRUE), TRUE);
+}
 cek(($r['status'] ?? '') === 'success', 'Login super admin uji berhasil');
 
 /** Angka pertama dalam tautan pertama ke $tujuan di dalam $html (teks tanpa tag). */

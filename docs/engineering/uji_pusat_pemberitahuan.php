@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . '/application/helpers/env_berkas_helper.php'; // lokasi .env (luar akar dulu)
+require_once __DIR__ . '/_mfa_uji.php'; // kode MFA uji untuk login staf (lihat masuk())
 date_default_timezone_set('Asia/Jakarta');
 /*
  * Uji Pusat Pemberitahuan (4 Okt 2026): halaman /pemberitahuan, ringkasan "Perlu tindakan" di topbar,
@@ -71,6 +72,8 @@ function minta($jar, $path, $post = NULL, $ajax = FALSE) {
     curl_close($c);
     return $hasil;
 }
+/** Peran staf (admin/admin_kabkota/admin_bidang) wajib MFA sejak 28 Des 2026 - kode uji dibaca
+    dari application/cache/otp_uji/ (lihat _mfa_uji.php), bukan email sungguhan. */
 function masuk($email) {
     global $jars;
     $j = tempnam(sys_get_temp_dir(), 'ujpb');
@@ -78,7 +81,14 @@ function masuk($email) {
     $b = minta($j, 'Auth/login')['badan'];
     $t = preg_match('/name="csrf_kpkp_token"\s+value="([^"]+)"/', $b, $m) ? $m[1] : '';
     $r = minta($j, 'Auth/do_login', ['email' => $email, 'password' => SANDI_AGEN, 'csrf_kpkp_token' => $t], TRUE);
-    return (json_decode($r['badan'], TRUE)['status'] ?? '') === 'success' ? $j : NULL;
+    $json = json_decode($r['badan'], TRUE);
+    if (($json['status'] ?? '') === 'mfa_required') {
+        $bM = minta($j, 'Auth/verifikasi_mfa')['badan'];
+        $tM = preg_match('/name="csrf_kpkp_token"\s+value="([^"]+)"/', $bM, $mM) ? $mM[1] : '';
+        $r = minta($j, 'Auth/do_verifikasi_mfa', ['kode_mfa' => kode_mfa_uji($email), 'csrf_kpkp_token' => $tM], TRUE);
+        $json = json_decode($r['badan'], TRUE);
+    }
+    return ($json['status'] ?? '') === 'success' ? $j : NULL;
 }
 /** Isi halaman di dalam <main id="main-content">, tanpa script/style. */
 function isi_main($html) {

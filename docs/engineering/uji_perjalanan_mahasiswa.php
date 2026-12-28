@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . '/application/helpers/env_berkas_helper.php'; // lokasi .env (luar akar dulu)
+require_once __DIR__ . '/_mfa_uji.php'; // kode MFA uji untuk login staf (lihat login())
 require_once __DIR__ . '/_akun_demo.php'; // akun demo nonaktif sejak migrasi 073: dipinjam selama suite berjalan
 date_default_timezone_set('Asia/Jakarta'); // samakan dengan aplikasi (index.php)
 /**
@@ -155,6 +156,15 @@ function login($nama, $email, $password) {
         'email' => $email, 'password' => $password,
     ], TRUE, [], ['X-Requested-With: XMLHttpRequest']);
     $json = json_decode($res['body'], TRUE);
+    // Peran staf wajib MFA sejak 28 Des 2026 - kode uji dibaca dari application/cache/otp_uji/
+    // (lihat _mfa_uji.php; berlaku juga di luar *.test asal SMTP_HOST kosong di lingkungan ini).
+    if (($json['status'] ?? '') === 'mfa_required') {
+        $res = http($nama, 'Auth/do_verifikasi_mfa', [
+            'csrf_kpkp_token' => csrf($nama, 'Auth/verifikasi_mfa'),
+            'kode_mfa' => kode_mfa_uji($email),
+        ], TRUE, [], ['X-Requested-With: XMLHttpRequest']);
+        $json = json_decode($res['body'], TRUE);
+    }
     return ($json['status'] ?? '') === 'success';
 }
 

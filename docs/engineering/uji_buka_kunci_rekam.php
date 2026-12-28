@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . '/application/helpers/env_berkas_helper.php'; // lokasi .env (luar akar dulu)
+require_once __DIR__ . '/_mfa_uji.php'; // kode MFA uji untuk login staf (lihat login())
 date_default_timezone_set('Asia/Jakarta');
 /**
  * Uji buka kunci laporan Rekam Data (permintaan dinas 30 Okt 2026, keputusan "keduanya bisa buka kunci"):
@@ -47,6 +48,8 @@ function http($n, $path, $post = NULL) {
     return ['code' => $code, 'body' => $body];
 }
 function csrf($n, $path) { return preg_match('/name="csrf_kpkp_token" value="([^"]+)"/', http($n, $path)['body'], $m) ? $m[1] : ''; }
+/** Peran staf wajib MFA sejak 28 Des 2026 - kode uji dibaca dari application/cache/otp_uji/
+    (lihat _mfa_uji.php), bukan email sungguhan, jadi langkah kedua ini transparan di sini. */
 function login($n, $email, $sandi) {
     $t = csrf($n, 'Auth/login');
     $ch = curl_init(BASE_URL . '/Auth/do_login');
@@ -55,6 +58,14 @@ function login($n, $email, $sandi) {
         CURLOPT_POSTFIELDS => http_build_query(['csrf_kpkp_token' => $t, 'email' => $email, 'password' => $sandi])]);
     $j = json_decode((string) curl_exec($ch), TRUE);
     curl_close($ch);
+    if (($j['status'] ?? '') === 'mfa_required') {
+        $ch2 = curl_init(BASE_URL . '/Auth/do_verifikasi_mfa');
+        curl_setopt_array($ch2, [CURLOPT_RETURNTRANSFER => TRUE, CURLOPT_COOKIEJAR => jar($n), CURLOPT_COOKIEFILE => jar($n),
+            CURLOPT_POST => TRUE, CURLOPT_HTTPHEADER => ['X-Requested-With: XMLHttpRequest'],
+            CURLOPT_POSTFIELDS => http_build_query(['csrf_kpkp_token' => csrf($n, 'Auth/verifikasi_mfa'), 'kode_mfa' => kode_mfa_uji($email)])]);
+        $j = json_decode((string) curl_exec($ch2), TRUE);
+        curl_close($ch2);
+    }
     return ($j['status'] ?? '') === 'success';
 }
 /** POST lewat token dari halaman yang memuat form, balikan halaman sesudah redirect. */

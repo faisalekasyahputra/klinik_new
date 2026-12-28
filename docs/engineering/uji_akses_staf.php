@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . '/application/helpers/env_berkas_helper.php'; // lokasi .env (luar akar dulu)
+require_once __DIR__ . '/_mfa_uji.php'; // kode MFA uji untuk login staf (lihat login())
 date_default_timezone_set('Asia/Jakarta'); // samakan dengan aplikasi (index.php)
 /**
  * Uji AKSES STAF - `Admin_Users::ubah_status/buka_kunci/reset_sandi` dan layar
@@ -177,16 +178,36 @@ function coba_login($email, $sandi) {
         'email' => $email, 'password' => $sandi,
     ], TRUE);
     $j = json_decode($r['body'], TRUE);
+    // Peran staf wajib MFA (28 Des 2026): sandi benar sendirian membalas 'mfa_required', bukan
+    // 'success'. Diselesaikan di sini supaya $masuk tetap berarti "berhasil masuk seutuhnya",
+    // bukan tertahan palsu oleh langkah yang memang disengaja ada.
+    if (($j['status'] ?? '') === 'mfa_required') {
+        $r2 = http($nama, 'Auth/do_verifikasi_mfa', [
+            'csrf_kpkp_token' => csrf($nama, 'Auth/verifikasi_mfa'),
+            'kode_mfa' => kode_mfa_uji($email),
+        ], TRUE);
+        $j = json_decode($r2['body'], TRUE);
+    }
     return [($j['status'] ?? '') === 'success', (string) ($j['message'] ?? '')];
 }
 
-/** Login yang sesinya DIPAKAI seterusnya (pelaku tindakan). */
+/** Login yang sesinya DIPAKAI seterusnya (pelaku tindakan). Peran staf (admin/admin_kabkota/
+    admin_bidang) wajib MFA sejak 28 Des 2026 - kode uji dibaca dari application/cache/otp_uji/
+    (lihat _mfa_uji.php), bukan email sungguhan, jadi langkah kedua ini transparan di sini. */
 function login($nama, $email, $sandi = SANDI) {
     $r = http($nama, 'Auth/do_login', [
         'csrf_kpkp_token' => csrf($nama, 'Auth/login'),
         'email' => $email, 'password' => $sandi,
     ], TRUE);
-    return (json_decode($r['body'], TRUE)['status'] ?? '') === 'success';
+    $status = json_decode($r['body'], TRUE)['status'] ?? '';
+    if ($status === 'mfa_required') {
+        $r2 = http($nama, 'Auth/do_verifikasi_mfa', [
+            'csrf_kpkp_token' => csrf($nama, 'Auth/verifikasi_mfa'),
+            'kode_mfa' => kode_mfa_uji($email),
+        ], TRUE);
+        $status = json_decode($r2['body'], TRUE)['status'] ?? '';
+    }
+    return $status === 'success';
 }
 
 function buat_akun($peran, $suffix) {

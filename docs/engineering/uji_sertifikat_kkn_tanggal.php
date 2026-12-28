@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . '/application/helpers/env_berkas_helper.php'; // lokasi .env (luar akar dulu)
+require_once __DIR__ . '/_mfa_uji.php'; // kode MFA uji untuk login admin
 date_default_timezone_set('Asia/Jakarta'); // samakan dengan aplikasi (index.php)
 /**
  * Uji tanggal sertifikat KKN oleh admin (migrasi 062).
@@ -54,7 +55,12 @@ try {
     $cek(stripos($b, 'belum diterbitkan') !== FALSE && strpos($b, 'data-minta-sertifikat') !== FALSE && strpos($b, "Peserta {$tag}") === FALSE,
         'Sebelum tanggal diisi: sertifikat terkunci, nama peserta tidak tampil, tombol minta sertifikat ditawarkan');
 
-    $ja = $sesi(); $http($ja, 'Auth/login'); $http($ja, 'Auth/do_login', ['email' => $e, 'password' => $sandi, 'csrf_kpkp_token' => $csrf($ja)]);
+    $ja = $sesi(); $http($ja, 'Auth/login'); $bLogin = $http($ja, 'Auth/do_login', ['email' => $e, 'password' => $sandi, 'csrf_kpkp_token' => $csrf($ja)]);
+    // Peran admin wajib MFA sejak 28 Des 2026 - kode uji dibaca dari application/cache/otp_uji/
+    // (lihat _mfa_uji.php), bukan email sungguhan.
+    if (strpos($bLogin, 'Verifikasi Login') !== FALSE) {
+        $http($ja, 'Auth/do_verifikasi_mfa', ['kode_mfa' => kode_mfa_uji($e), 'csrf_kpkp_token' => $csrf($ja)]);
+    }
     $http($ja, 'Admin_Kemitraan');
     $http($ja, 'Admin_Kemitraan/tanggal_sertifikat/' . $kkn2, ['csrf_kpkp_token' => $csrf($ja), 'tanggal_sertifikat' => '2026-03-01']);
     $cek($db->query("SELECT tanggal_sertifikat FROM kkn_magang_pendaftaran WHERE id={$kkn2}")->fetch_row()[0] === NULL, 'KKN yang belum Diterima tidak bisa diberi tanggal');

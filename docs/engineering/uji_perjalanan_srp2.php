@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . '/application/helpers/env_berkas_helper.php'; // lokasi .env (luar akar dulu)
+require_once __DIR__ . '/_mfa_uji.php'; // kode MFA uji untuk login admin (lihat login admin di bawah)
 date_default_timezone_set('Asia/Jakarta'); // samakan dengan aplikasi (index.php)
 /**
  * Uji perjalanan penuh SRP2 - roadmap T6, item TERPENTING.
@@ -261,6 +262,12 @@ $sesiAdmin = new Sesi();
 $sesiAdmin->get('Auth/login');
 $rLoginAdmin = $sesiAdmin->postForm('Auth/do_login', ['email' => ADMIN_EMAIL, 'password' => ADMIN_PASSWORD]);
 $dataLoginAdmin = json_body($rLoginAdmin);
+// Peran admin wajib MFA sejak 28 Des 2026 - kode uji dibaca dari application/cache/otp_uji/
+// (lihat _mfa_uji.php; berlaku juga di luar *.test asal SMTP_HOST kosong di lingkungan ini).
+if (($dataLoginAdmin['status'] ?? '') === 'mfa_required') {
+    $rMfaAdmin = $sesiAdmin->postForm('Auth/do_verifikasi_mfa', ['kode_mfa' => kode_mfa_uji(ADMIN_EMAIL)]);
+    $dataLoginAdmin = json_body($rMfaAdmin);
+}
 wajib(($dataLoginAdmin['status'] ?? '') === 'success' && ($dataLoginAdmin['role'] ?? '') === 'admin',
     'Login admin uji berhasil (lihat header berkas ini untuk cara seed akunnya)');
 

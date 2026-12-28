@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . '/application/helpers/env_berkas_helper.php'; // lokasi .env (luar akar dulu)
+require_once __DIR__ . '/_mfa_uji.php'; // kode MFA uji untuk login staf (lihat masuk())
 date_default_timezone_set('Asia/Jakarta'); // samakan dengan aplikasi (index.php)
 /**
  * Perbaikan keamanan akhir sebelum pentest (3 Okt 2026, branch fix/keamanan-akhir).
@@ -112,10 +113,16 @@ function token_csrf($jar) {
 }
 $jar_dibuat = [];
 function jar() { global $jar_dibuat; return $jar_dibuat[] = tempnam(sys_get_temp_dir(), 'uja'); }
+/** Peran staf wajib MFA sejak 28 Des 2026 - kode uji dibaca dari application/cache/otp_uji/
+    (lihat _mfa_uji.php), bukan email sungguhan. Tidak berpengaruh untuk peran lain: do_login
+    tidak pernah mengalihkan ke verifikasi_mfa untuk akun yang tidak diwajibkan/mengaktifkannya. */
 function masuk($email, $sandi) {
     $j = jar();
     minta($j, 'Auth/login');
-    minta($j, 'Auth/do_login', ['email' => $email, 'password' => $sandi]);
+    $r = minta($j, 'Auth/do_login', ['email' => $email, 'password' => $sandi]);
+    if (strpos($r['url'], 'verifikasi_mfa') !== FALSE) {
+        minta($j, 'Auth/do_verifikasi_mfa', ['kode_mfa' => kode_mfa_uji($email)]);
+    }
     return $j;
 }
 function pesan($badan) {
