@@ -649,6 +649,13 @@ class Pengaturan extends MY_Controller {
             }
         }
 
+        // Aktivasi mandiri MFA (temuan pentest 28 Des 2026): hanya peran yang TIDAK wajib MFA
+        // (lihat Auth::PERAN_WAJIB_MFA) yang boleh mengubah kolom ini sendiri - untuk peran staf
+        // kotak centangnya tidak pernah dikirim (lihat profil.php), jadi kolomnya tidak disentuh.
+        if ( ! in_array($user->peran ?? '', ['admin', 'admin_kabkota', 'admin_bidang'], TRUE)) {
+            $data['mfa_aktif'] = $this->input->post('mfa_aktif') ? 1 : 0;
+        }
+
         /* BUTIR 21 PUTARAN 2: isian NIK di Profil Saya.
            Kolomnya sudah lama ada; yang tidak pernah ada adalah isiannya.
 
@@ -748,7 +755,7 @@ class Pengaturan extends MY_Controller {
         // dan NIK sengaja TIDAK pernah ikut ke jejak audit, hanya penandanya.
         $label_kolom = ['nama' => 'nama', 'no_hp' => 'no. HP', 'nama_pengguna' => 'username',
             'nim' => 'NIM', 'tempat_lahir' => 'tempat lahir', 'tanggal_lahir' => 'tanggal lahir',
-            'jurusan' => 'jurusan', 'instansi_asal' => 'instansi asal'];
+            'jurusan' => 'jurusan', 'instansi_asal' => 'instansi asal', 'mfa_aktif' => 'verifikasi dua langkah (MFA)'];
         $diubah = [];
         foreach ($label_kolom as $kolom => $label) {
             if (array_key_exists($kolom, $data) && (string) ($data[$kolom] ?? '') !== (string) ($user->$kolom ?? '')) {

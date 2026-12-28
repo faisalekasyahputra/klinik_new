@@ -62,6 +62,15 @@ $config['rate_limit_policies'] = [
     'sandi_lupa'    => ['limit' => 3,  'window' => 3600, 'dimensions' => ['key']],
     'sandi_lupa_ip' => ['limit' => 10, 'window' => 3600, 'dimensions' => ['ip']],
     'otp_salah_ip' => ['limit' => 30, 'window' => 3600, 'dimensions' => ['ip']],
+    /* Kode OTP login MFA (libraries/Otp_login.php, temuan pentest 28 Des 2026 - Tim Persandian dan
+       Keamanan Siber). Pola sama persis dengan otp_* di atas, bucket terpisah supaya login tidak
+       berbagi jatah dengan pendaftaran: per akun TUJUAN (kunci = sha256 id akun), per IP, dan plafon
+       global harian bersama kuota SMTP. */
+    'mfa_kirim'        => ['limit' => 5,   'window' => 3600,  'dimensions' => ['key']],
+    'mfa_kirim_ip'     => ['limit' => 20,  'window' => 3600,  'dimensions' => ['ip']],
+    'mfa_kirim_global' => ['limit' => 250, 'window' => 86400, 'dimensions' => ['key']],
+    'mfa_salah'        => ['limit' => 10,  'window' => 3600,  'dimensions' => ['key']],
+    'mfa_salah_ip'     => ['limit' => 30,  'window' => 3600,  'dimensions' => ['ip']],
     'simperum_lookup' => [
         'limit' => 10,
         'window' => 60,
