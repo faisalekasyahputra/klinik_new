@@ -351,4 +351,6 @@ $config['input_allowed_fields'] = [
     'hd',
     'error',
     'kode_otp', // Auth/do_verifikasi_email
+    'kode_mfa', // Auth/do_verifikasi_mfa (temuan pentest 28 Des 2026, MFA login)
+    'mfa_aktif', // akun/update - aktivasi mandiri MFA di Profil Saya (peran non-staf)
 ];
