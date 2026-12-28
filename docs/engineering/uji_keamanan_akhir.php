@@ -508,7 +508,10 @@ $j_p = masuk($e_p, $SANDI);
 $jawab = [];
 for ($i = 0; $i < 6; $i++) {
     minta($j_p, 'akun/profil');
-    $jawab[] = pesan(minta($j_p, 'akun/update', ['name' => 'Uji Profil Tanpa NIK', 'phone' => '081234567890', 'nik' => $NIK3])['badan']);
+    // current_password wajib sejak 28 Des 2026 (temuan pentest: re-autentikasi untuk SEMUA
+    // perubahan profil, bukan cuma ganti password) - tanpanya seluruh kiriman ditolak di gerbang
+    // itu duluan, sebelum logika NIK yang diuji di sini sempat dicoba sama sekali.
+    $jawab[] = pesan(minta($j_p, 'akun/update', ['name' => 'Uji Profil Tanpa NIK', 'phone' => '081234567890', 'nik' => $NIK3, 'current_password' => $SANDI])['badan']);
 }
 cek(stripos($jawab[0], 'terhubung dengan akun lain') === FALSE && stripos($jawab[0], 'belum dapat disimpan') !== FALSE,
     'Profil Saya: NIK milik akun lain dijawab umum, tanpa menyebut akun lain');
