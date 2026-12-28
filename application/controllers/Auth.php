@@ -14,6 +14,10 @@ class Auth extends MY_Controller {
         12 => '$2y$12$oR/a/6hS68D47mLR8mwyAOOTXBSW7FVMjGa/VuqTM/ZXQZjMBvqgm',
     ];
 
+    /** Peran yang WAJIB MFA tanpa syarat (temuan pentest 28 Des 2026, Tim Persandian dan Keamanan
+        Siber): akun paling berisiko tinggi kalau diambil alih. Peran lain opsional lewat usr_akun.mfa_aktif. */
+    const PERAN_WAJIB_MFA = ['admin', 'admin_kabkota', 'admin_bidang'];
+
     // reCAPTCHA keys (set your own in .env or config)
     private $recaptcha_site_key   = '';
     private $recaptcha_secret_key = '';
@@ -191,10 +195,55 @@ class Auth extends MY_Controller {
             return;
         }
 
-        // Success - reset attempts and create session
+        // Sandi benar - jatah 'login' dikembalikan, bukan tebakan. Reset tetap jalan di sini
+        // (dipakai pelacak gagal-beruntun, bukan jatah rate limiter) sebelum gerbang MFA.
         $this->rate_limiter->kembalikan('login');
         $this->auth_model->reset_login_attempts($user->id);
 
+        /**
+         * GERBANG MFA - ditambahkan 28 Des 2026 (temuan pentest, Tim Persandian dan Keamanan
+         * Siber): CAPTCHA saja tidak menggantikan verifikasi multifaktor. Peran staf WAJIB
+         * (PERAN_WAJIB_MFA); peran lain hanya kalau diaktifkan sendiri (usr_akun.mfa_aktif).
+         * Sesi belum diberi is_logged=TRUE di titik ini - kalau pengiriman kode gagal, tidak
+         * ada sesi setengah-masuk yang tertinggal.
+         */
+        if (in_array($user->peran, self::PERAN_WAJIB_MFA, TRUE) || !empty($user->mfa_aktif)) {
+            $this->_mulai_mfa($user, $is_ajax, $error_target);
+            return;
+        }
+
+        $this->_selesaikan_login($user, $is_ajax);
+    }
+
+    /**
+     * Mengirim kode MFA dan mengalihkan ke halaman verifikasinya. Dipanggil dari do_login() untuk
+     * akun yang wajib/memilih MFA, dan dari do_verifikasi_mfa() untuk "kirim ulang" (lihat kirim_ulang_mfa()).
+     */
+    private function _mulai_mfa($user, $is_ajax, $error_target) {
+        $this->load->library('otp_login');
+        $this->otp_login->mulai((int) $user->id, (string) $user->email);
+        $kirim = $this->otp_login->kirim();
+        if ($kirim !== TRUE) {
+            $this->_login_fail($is_ajax, $this->_pesan_otp_mfa($kirim), $error_target, $this->_judul_otp_mfa($kirim));
+            return;
+        }
+        if ($is_ajax) {
+            // Wizard SRP2 (Pengembang/syarat) memakai login AJAX ini, tapi pengembang tidak pernah
+            // wajib MFA - hanya tercapai kalau akun itu mengaktifkannya sendiri (opsional). JS wizard
+            // tidak mengenal status ini dan akan menampilkannya sebagai galat biasa; pesannya
+            // karenanya menyebut tautan lanjutannya secara eksplisit.
+            $this->output->set_content_type('application/json')->set_output(json_encode([
+                'status'  => 'mfa_required',
+                'message' => 'Kode verifikasi dikirim ke email Anda. Buka ' . base_url('Auth/verifikasi_mfa') . ' untuk melanjutkan.',
+            ]));
+            return;
+        }
+        redirect('Auth/verifikasi_mfa');
+    }
+
+    /** Selesaikan login: buat sesi penuh, draft SRP2, dan balas/alihkan. Dipanggil langsung (tanpa MFA)
+        atau sesudah kode MFA terbukti benar (do_verifikasi_mfa()). */
+    private function _selesaikan_login($user, $is_ajax) {
         $session_data = [
             'user_id'      => $user->id,
             'name'         => $user->nama,
@@ -239,7 +288,7 @@ class Auth extends MY_Controller {
                 // pengembang: kartu salah-role butuh tujuan dashboard yang benar
                 // untuk role INI, bukan tautan hardcode ke `akun`.
                 'dashboard_url'   => $this->dashboard_home($user->peran),
-                'is_pengelola'    => in_array($user->peran, ['admin', 'admin_kabkota', 'admin_bidang'], TRUE),
+                'is_pengelola'    => in_array($user->peran, self::PERAN_WAJIB_MFA, TRUE),
             ]));
             return;
         }
@@ -252,6 +301,85 @@ class Auth extends MY_Controller {
 
         // Redirect based on profile completion
         $this->_redirect_after_login();
+    }
+
+    /** Halaman isi kode MFA (langkah kedua login). */
+    public function verifikasi_mfa() {
+        $this->load->library('otp_login');
+        $t = $this->otp_login->tertunda();
+        if ($this->is_logged_in() || ! $t) {
+            redirect($this->is_logged_in() ? 'Auth/lanjutkan' : 'Auth/login');
+            return;
+        }
+        $this->load->view('pages/auth/verifikasi_mfa', [
+            'email' => $t['email'], 'tunggu' => $this->otp_login->sisa_jeda(), 'batas' => $this->otp_login->batas_tercapai(),
+        ]);
+    }
+
+    public function kirim_ulang_mfa() {
+        $is_ajax = $this->input->is_ajax_request();
+        $this->load->library('otp_login');
+        $kirim = $this->otp_login->sisa_jeda() > 0 ? 'jeda'
+            : ($this->otp_login->batas_tercapai() ? 'batas' : $this->otp_login->kirim());
+        $pesan = $kirim === TRUE ? 'Kode baru sudah dikirim. Periksa kotak masuk dan folder spam.' : $this->_pesan_otp_mfa($kirim);
+        if ($is_ajax) {
+            $this->output->set_content_type('application/json')->set_output(json_encode([
+                'status' => $kirim === TRUE ? 'success' : 'error', 'message' => $pesan,
+                'tunggu' => $this->otp_login->sisa_jeda(), 'batas' => $this->otp_login->batas_tercapai(),
+            ]));
+            return;
+        }
+        if ($kirim === TRUE) { $this->session->set_flashdata('success', $pesan); } else { $this->_galat($pesan, $this->_judul_otp_mfa($kirim)); }
+        redirect($kirim === 'tidak_ada' ? 'Auth/login' : 'Auth/verifikasi_mfa');
+    }
+
+    /** Periksa kode MFA; kalau benar, login diselesaikan (lanjutan do_login). */
+    public function do_verifikasi_mfa() {
+        $is_ajax = $this->input->is_ajax_request();
+        $this->load->library('otp_login');
+        $t = $this->otp_login->tertunda();
+        if ( ! $t) {
+            $this->_login_fail($is_ajax, $this->_pesan_otp_mfa('tidak_ada'), 'Auth/login', $this->_judul_otp_mfa('tidak_ada'));
+            return;
+        }
+        $hasil = $this->otp_login->periksa(trim((string) $this->input->post('kode_mfa')));
+        if ($hasil !== 'benar') {
+            // Kode MFA salah berarti sandi SUDAH benar - percobaan ini lebih mencurigakan daripada
+            // sekadar salah sandi, jadi dicatat (bukan setiap kegagalan sandi biasa dicatat di sini).
+            $this->catat_audit('mfa_login_gagal', 'Verifikasi kode MFA gagal saat login', 'usr_akun', (string) $t['user_id'], ['hasil' => $hasil]);
+            $this->_login_fail($is_ajax, $this->_pesan_otp_mfa($hasil), $hasil === 'tidak_ada' ? 'Auth/login' : 'Auth/verifikasi_mfa',
+                $this->_judul_otp_mfa($hasil));
+            return;
+        }
+        $this->otp_login->selesai();
+
+        // Diperiksa ulang: akun bisa saja dinonaktifkan tepat selama kode MFA menunggu.
+        $user = $this->auth_model->find_by_id((int) $t['user_id']);
+        if ( ! $user || strtolower(trim((string) ($user->status ?? ''))) === 'nonaktif') {
+            $this->_login_fail($is_ajax, self::PESAN_GAGAL, 'Auth/login');
+            return;
+        }
+        $this->_selesaikan_login($user, $is_ajax);
+    }
+
+    private function _judul_otp_mfa($hasil) {
+        return [
+            'jeda' => 'Tunggu sebentar', 'batas' => 'Batas permintaan kode', 'gagal' => 'Email gagal dikirim',
+            'salah' => 'Kode salah', 'kedaluwarsa' => 'Kode kedaluwarsa', 'habis' => 'Terlalu banyak percobaan', 'terkunci' => 'Terlalu banyak percobaan',
+        ][$hasil] ?? 'Sesi login berakhir';
+    }
+
+    private function _pesan_otp_mfa($hasil) {
+        $tunggu = isset($this->otp_login) ? $this->otp_login->sisa_jeda() : 0;
+        return [
+            'jeda'        => 'Kode baru saja dikirim. Tunggu ' . ($tunggu >= 60 ? ceil($tunggu / 60) . ' menit' : $tunggu . ' detik') . ' sebelum meminta kode lagi.',
+            'batas'       => 'Terlalu banyak permintaan kode. Silakan ulangi login beberapa saat lagi.',
+            'gagal'       => 'Kode verifikasi tidak dapat dikirim ke email tersebut. Silakan coba lagi nanti.',
+            'salah'       => 'Kode verifikasi salah. Periksa kembali email Anda.',
+            'kedaluwarsa' => 'Kode verifikasi sudah kedaluwarsa. Minta kode baru.',
+            'habis'       => 'Terlalu banyak kode salah. Minta kode baru.',
+            'terkunci'    => 'Terlalu banyak percobaan kode. Silakan coba lagi nanti.',
+        ][$hasil] ?? 'Sesi login belum dimulai atau sudah berakhir. Silakan masuk lagi.';
     }
 
     /**

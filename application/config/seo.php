@@ -10,8 +10,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  *   TANPA nama situs (ditambahkan otomatis), sekitar 50-60 karakter; deskripsi 120-160 karakter.
  *   'peta' => FALSE = tidak masuk sitemap (tetap boleh diindeks). Halaman detail (perumahan, desain,
  *   kawasan) mengisi $seo sendiri dari datanya dan tidak perlu terdaftar di sini.
- * 'noindex': uri (huruf rute asli; meta dicocokkan tanpa membedakan huruf) yang diberi <meta name="robots" content="noindex"> dan
- *   Disallow di robots.txt: cocok persis atau diikuti '/'; entri berakhiran '/' atau '_' = awalan mentah.
+ * 'noindex': uri (huruf rute asli; meta dicocokkan tanpa membedakan huruf) yang diberi <meta name="robots"
+ *   content="noindex"> lewat seo_meta(): cocok persis atau diikuti '/'; entri berakhiran '/' atau '_' = awalan
+ *   mentah. TIDAK lagi diumumkan di robots.txt sebagai Disallow (temuan pentest 28 Des 2026, lihat Seo::robots()).
  *   Isinya halaman pribadi, alur akun, dan halaman pratinjau (dummy).
  */
 $config['seo'] = [
@@ -89,7 +90,7 @@ $config['seo'] = [
 
     'noindex' => [
         'akun', 'pengaturan', 'pemberitahuan', 'onboarding', 'warga/', 'atur-sandi', 'verify/',
-        'Auth/forgot_password', 'forgot-password', 'Auth/google', 'Auth/akses_ditolak',
+        'Auth/forgot_password', 'forgot-password', 'Auth/google', 'Auth/akses_ditolak', 'Auth/verifikasi_mfa',
         'solusi_pembiayaan', 'cek_status_pengajuan', 'Umum/forum', 'Umum/detail/', 'Umum/aduan',
         'KemitraanPortal/daftar', 'KemitraanPortal/kkn_', 'KemitraanPortal/sertifikat',
         'Pengembang/formulir', 'Pengembang/daftar', 'Pengembang/dashboard',

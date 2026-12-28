@@ -234,6 +234,19 @@ $petunjuk = 'mt-1 text-xs text-gray-500 dark:text-brand-muted';
                 </div>
                 <?php endif; ?>
 
+                <div class="border-t border-gray-100 pt-3 dark:border-white/5">
+                    <p class="text-sm font-bold text-gray-800 dark:text-white">Verifikasi Dua Langkah (MFA)</p>
+                    <?php if (in_array($user->peran ?? '', ['admin', 'admin_kabkota', 'admin_bidang'], TRUE)): ?>
+                    <p class="<?= $petunjuk ?>">Wajib aktif untuk akun dengan peran ini. Kode verifikasi dikirim ke email Anda setiap kali masuk.</p>
+                    <?php else: ?>
+                    <p class="<?= $petunjuk ?>">Saat aktif, kode 6 angka dikirim ke email Anda setiap kali masuk - lapisan keamanan tambahan selain password (temuan Tim Persandian dan Keamanan Siber, 28 Des 2026).</p>
+                    <label class="mt-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
+                        <input type="checkbox" name="mfa_aktif" value="1" <?= ! empty($user->mfa_aktif) ? 'checked' : '' ?> class="h-4 w-4 rounded border-gray-300">
+                        Aktifkan verifikasi dua langkah lewat email
+                    </label>
+                    <?php endif; ?>
+                </div>
+
                 <div class="border-t border-gray-100 pt-3 dark:border-white/5" x-data="{ lihatBaru: false, lihatUlang: false }">
                     <p class="text-sm font-bold text-gray-800 dark:text-white">Ganti Password</p>
                     <p class="<?= $petunjuk ?>">Kosongkan kedua isian di bawah kalau tidak ingin mengubah password. Minimal 8 karakter, ada huruf besar, angka, dan simbol.</p>
