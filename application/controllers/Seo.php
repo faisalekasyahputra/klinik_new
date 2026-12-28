@@ -4,25 +4,18 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 /**
  * robots.txt dan sitemap.xml (SEO 6 Okt 2026). Rute, bukan berkas fisik: .htaccess menolak berkas di
  * akar selain index.php, dan alamat situs (base_url) berbeda antara lokal, production, dan domain
- * dinas nanti. Isinya dari config/seo.php, jadi daftar halaman dan noindex hanya ada di satu tempat.
+ * dinas nanti. sitemap() membaca daftar halaman dan noindex dari config/seo.php; robots() sengaja tidak
+ * mendaftar jalur satu per satu (lihat komentar di dalamnya).
  */
 class Seo extends MY_Controller {
 
     public function robots() {
-        $cfg = seo_cfg();
         $akar = rtrim((string) parse_url(base_url(), PHP_URL_PATH), '/') . '/';
-        $baris = ['User-agent: *', 'Allow: ' . $akar];
-        // Layar staf dan endpoint data: selalu di balik login atau bukan halaman.
-        // Jalur robots.txt peka huruf, sedangkan rute CI menerima /umum/forum maupun /Umum/forum: keduanya ditulis.
-        $jalur = [];
-        foreach (array_merge(['Admin', 'Rekam_', 'Kemitraan_Bidang', 'Push/', 'Chat/', 'ajax_', 'load_more', 'cari_wil'],
-            (array) ($cfg['noindex'] ?? [])) as $p) {
-            $jalur[$p] = TRUE;
-            $jalur[strtolower($p)] = TRUE;
-        }
-        foreach (array_keys($jalur) as $p) { $baris[] = 'Disallow: ' . $akar . $p; }
-        $baris[] = '';
-        $baris[] = 'Sitemap: ' . base_url('sitemap.xml');
+        // Tidak lagi mendaftar jalur noindex satu per satu di sini (temuan pentest 28 Des 2026: Disallow
+        // publik malah mengumumkan struktur endpoint internal). Perlindungan "jangan diindeks" tetap
+        // berjalan penuh lewat <meta name="robots" content="noindex"> per halaman di seo_meta(), yang
+        // dibaca langsung dari config/seo.php tanpa perlu diumumkan di sini.
+        $baris = ['User-agent: *', 'Allow: ' . $akar, '', 'Sitemap: ' . base_url('sitemap.xml')];
         $this->output->set_content_type('text/plain', 'utf-8')
             ->set_header('Cache-Control: public, max-age=3600')
             ->set_output(implode("\n", $baris) . "\n");
