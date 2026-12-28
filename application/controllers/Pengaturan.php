@@ -250,6 +250,34 @@ class Pengaturan extends MY_Controller {
             return;
         }
 
+        // Bukti kepemilikan WAJIB, sejajar dengan update_profile() sesudah temuan pentest 28 Des
+        // 2026 (PR #151/#152): data perusahaan di sini tampil di direktori publik pengembang -
+        // sesi yang dibajak sebelumnya bisa mengubahnya tanpa tahu password sama sekali. Bucket
+        // rate limit yang SAMA dengan update_profile() ('profile_password'): sama-sama verifikasi
+        // sandi akun sendiri, bukan dua hal berbeda yang kebetulan mirip.
+        $konteks_laju = ['account_id' => (int) $user_id];
+        $rate = $this->rate_limit_inspect('profile_password', $konteks_laju);
+        if (empty($rate['success']) || empty($rate['allowed'])) {
+            $this->rate_limit_reject($rate, 'Terlalu banyak percobaan password salah. Coba lagi nanti.');
+            return;
+        }
+        $current_password = (string) $this->input->post('current_password');
+        $user = $this->Auth_model->find_by_id($user_id);
+        $valid_password = $user && (empty($user->kata_sandi)
+            || password_verify($current_password, (string) $user->kata_sandi));
+        $this->load->library('sensitive_buffer');
+        $this->sensitive_buffer->wipe($current_password);
+        if (isset($_POST['current_password'])) {
+            $this->sensitive_buffer->wipe($_POST['current_password']);
+        }
+        if (!$valid_password) {
+            $this->rate_limit_hit('profile_password', $konteks_laju);
+            $this->catat_audit('profil_pengembang_ditolak', 'Verifikasi sandi untuk perubahan data pengembang gagal', 'usr_akun', (string) $user_id);
+            $this->session->set_flashdata('error', 'Password saat ini salah.');
+            redirect('akun/profil');
+            return;
+        }
+
         // order_by SAMA dengan yang dipakai profil() saat merender form. Tanpa ini
         // baris yang DICEK dan baris yang DITULIS bisa berbeda begitu satu user
         // punya lebih dari satu baris pengajuan.
@@ -372,6 +400,14 @@ class Pengaturan extends MY_Controller {
             redirect('akun/profil');
             return;
         }
+
+        // Nama slug SENGAJA beda dari srp2_profil_diubah_pengembang (milik simpan_perusahaan(),
+        // menulis ke srp2_direktori_pengembang) - endpoint ini menulis ke srp2_pengajuan, tabel
+        // yang berbeda, jadi dicatat terpisah meski keduanya sama-sama "profil pengembang".
+        $nama_untuk_log = $data['nama_perusahaan'] ?? $pengajuan->nama_perusahaan;
+        $this->catat_audit('profil_pengembang_diubah',
+            'Memperbarui data pengembang "' . $nama_untuk_log . '"' . ($tersinkron ? ' (tersinkron ke direktori publik)' : ''),
+            'srp2_pengajuan', (string) $pengajuan->id, ['kolom' => array_keys($data)]);
 
         $this->session->set_flashdata('success', $tersinkron
             ? 'Data pengembang berhasil diperbarui - perubahan juga tampil di profil publik Anda.'
