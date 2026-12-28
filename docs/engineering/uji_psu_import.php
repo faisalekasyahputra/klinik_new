@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . '/application/helpers/env_berkas_helper.php'; // lokasi .env (luar akar dulu)
+require_once __DIR__ . '/_mfa_uji.php'; // kode MFA uji untuk login admin
 date_default_timezone_set('Asia/Jakarta'); // samakan dengan aplikasi (index.php)
 /**
  * Uji impor Excel PSU (Admin_Psu::import_excel, fitur 235bd89, 1 Sep 2026).
@@ -49,7 +50,13 @@ try {
     $h = password_hash($sandi, PASSWORD_BCRYPT);
     $st = $db->prepare("INSERT INTO usr_akun (nama,email,kata_sandi,peran,status,profil_lengkap,email_verified_at,sandi_diganti_at,sandi_kedaluwarsa_at,created_at) VALUES ('Uji PSU',?,?,'admin','active',1,NOW(),NOW(),DATE_ADD(NOW(),INTERVAL 90 DAY),NOW())");
     $st->bind_param('ss', $email, $h); $st->execute(); $uid = $db->insert_id;
-    $http('Auth/login'); $http('Auth/do_login', ['email' => $email, 'password' => $sandi, 'csrf_kpkp_token' => $csrf()]);
+    $http('Auth/login'); [$bLogin] = $http('Auth/do_login', ['email' => $email, 'password' => $sandi, 'csrf_kpkp_token' => $csrf()]);
+    // Peran admin wajib MFA sejak 28 Des 2026 - kode uji dibaca dari application/cache/otp_uji/
+    // (lihat _mfa_uji.php), bukan email sungguhan.
+    if (strpos($bLogin, 'verifikasi_mfa') !== FALSE || strpos($bLogin, 'Verifikasi Login') !== FALSE) {
+        $http('Auth/verifikasi_mfa');
+        $http('Auth/do_verifikasi_mfa', ['kode_mfa' => kode_mfa_uji($email), 'csrf_kpkp_token' => $csrf()]);
+    }
     [$b] = $http('Admin_Psu'); $cek(strpos($b, 'Admin_Psu/import_excel') !== FALSE, 'Admin membuka layar PSU dengan formulir impor');
     [$b, $i] = $http('Admin_Psu/template_excel');
     $cek($i['http_code'] === 200 && substr($b, 0, 2) === 'PK', 'Template XLSX bisa diunduh');

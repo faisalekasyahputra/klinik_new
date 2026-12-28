@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . '/application/helpers/env_berkas_helper.php'; // lokasi .env (luar akar dulu)
+require_once __DIR__ . '/_mfa_uji.php'; // kode MFA uji untuk login staf (lihat $login)
 date_default_timezone_set('Asia/Jakarta'); // samakan dengan aplikasi (index.php)
 /**
  * Uji keputusan pemilik produk 29 Sep 2026 untuk akun universitas dan KKN.
@@ -53,9 +54,14 @@ $http = function ($jar, $path, $post = NULL) use ($BASE) {
 };
 $csrf = function ($jar) { foreach (file($jar) as $l) { $p = explode("\t", trim($l)); if (($p[5] ?? '') === 'csrf_kpkp_cookie') return $p[6]; } return ''; };
 $sesi = function () use (&$jars) { $j = tempnam(sys_get_temp_dir(), 'ukl'); $jars[] = $j; return $j; };
+// Peran staf wajib MFA sejak 28 Des 2026 - kode uji dibaca dari application/cache/otp_uji/
+// (lihat _mfa_uji.php), bukan email sungguhan. Tidak berpengaruh untuk peran universitas (tidak digerbangi).
 $login = function ($email, $pw = NULL) use ($http, $csrf, $sesi, $sandi) {
     $j = $sesi(); $http($j, 'Auth/login');
     $r = $http($j, 'Auth/do_login', ['email' => $email, 'password' => $pw ?? $sandi, 'csrf_kpkp_token' => $csrf($j)]);
+    if (strpos($r[2], 'verifikasi_mfa') !== FALSE) {
+        $r = $http($j, 'Auth/do_verifikasi_mfa', ['kode_mfa' => kode_mfa_uji($email), 'csrf_kpkp_token' => $csrf($j)]);
+    }
     return [$j, $r];
 };
 $kirim = function ($jar, $path, array $isi) use ($http, $csrf) { return $http($jar, $path, ['csrf_kpkp_token' => $csrf($jar)] + $isi); };

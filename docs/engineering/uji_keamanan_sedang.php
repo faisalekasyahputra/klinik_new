@@ -1,5 +1,6 @@
 <?php
 require_once dirname(__DIR__, 2) . '/application/helpers/env_berkas_helper.php'; // lokasi .env (luar akar dulu)
+require_once __DIR__ . '/_mfa_uji.php'; // kode MFA uji untuk login staf (lihat coba_masuk())
 date_default_timezone_set('Asia/Jakarta'); // samakan dengan aplikasi (index.php)
 /**
  * Perbaikan keamanan tingkat sedang (3 Okt 2026).
@@ -103,12 +104,24 @@ function minta($jar, $path, $post = NULL, array $o = []) {
     curl_close($c);
     return $hasil;
 }
-/** Satu percobaan login AJAX dari jar baru. @return [jar, json|null, kode] */
+/**
+ * Satu percobaan login AJAX dari jar baru. @return [jar, json|null, kode, detik]
+ *
+ * Peran staf wajib MFA sejak 28 Des 2026: sandi benar sendirian membalas 'mfa_required',
+ * bukan 'success' - diselesaikan DI SINI (bukan di pemanggil) supaya pemeriksaan status/kode/
+ * waktu yang sudah ada tetap berarti sama. Tidak berpengaruh untuk pemeriksaan sandi SALAH
+ * atau yang tertahan rate limit: keduanya berhenti sebelum status 'mfa_required' pernah muncul.
+ */
 function coba_masuk($email, $sandi, $ip6 = FALSE) {
     $j = jar();
     minta($j, 'Auth/login', NULL, ['ip6' => $ip6]);
     $r = minta($j, 'Auth/do_login', ['email' => $email, 'password' => $sandi], ['ajax' => TRUE, 'ip6' => $ip6]);
-    return [$j, json_decode($r['badan'], TRUE), $r['kode'], $r['detik']];
+    $json = json_decode($r['badan'], TRUE);
+    if (($json['status'] ?? '') === 'mfa_required') {
+        $r = minta($j, 'Auth/do_verifikasi_mfa', ['kode_mfa' => kode_mfa_uji($email)], ['ajax' => TRUE, 'ip6' => $ip6]);
+        $json = json_decode($r['badan'], TRUE);
+    }
+    return [$j, $json, $r['kode'], $r['detik']];
 }
 function masuk_halaman($email, $sandi) {
     [$j, $json] = coba_masuk($email, $sandi);
