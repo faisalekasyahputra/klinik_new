@@ -113,6 +113,20 @@ $label_status = ['belum_mendaftar' => 'Belum mendaftar', 'mendaftar' => 'Mendaft
             </div>
         </div>
 
+        <?php if ( ! empty($user->kata_sandi)): ?>
+        <div class="<?= $kotak ?>" x-data="{ lihatSandiPerusahaan: false }">
+            <label class="<?= $label ?>" for="pp-sandi">Password saat ini</label>
+            <div class="relative max-w-sm">
+                <input :type="lihatSandiPerusahaan ? 'text' : 'password'" id="pp-sandi" name="current_password" autocomplete="current-password" required
+                       class="<?= $isian ?> pr-10">
+                <button type="button" @click="lihatSandiPerusahaan = !lihatSandiPerusahaan" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :aria-label="lihatSandiPerusahaan ? 'Sembunyikan sandi' : 'Tampilkan sandi'">
+                    <i class="ph" :class="lihatSandiPerusahaan ? 'ph-eye-slash' : 'ph-eye'"></i>
+                </button>
+            </div>
+            <p class="<?= $petunjuk ?>">Wajib diisi untuk menyimpan perubahan di halaman ini (temuan pentest 28 Des 2026).</p>
+        </div>
+        <?php endif; ?>
+
         <button type="submit" class="tombol-utama"><i class="ph ph-floppy-disk"></i><span>Simpan</span></button>
     </form>
 <?php endif; ?>

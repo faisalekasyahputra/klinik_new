@@ -452,6 +452,9 @@ class Pengaturan extends MY_Controller {
             'row'     => $row,
             'wilayah' => $row && $row->kabupaten_id
                 ? $this->db->select('nama')->get_where('kabupaten', ['id' => (int) $row->kabupaten_id])->row('nama') : NULL,
+            // Dipakai view untuk menyembunyikan field current_password pada akun login-Google
+            // tanpa password sama sekali - sejalan dengan akun/profil dan akun/update_pengembang.
+            'user'    => $this->Auth_model->find_by_id($this->get_user_id()),
         ]);
     }
 
@@ -461,6 +464,34 @@ class Pengaturan extends MY_Controller {
         $row = $this->direktori_milik_saya();
         $gagal = function ($pesan) { $this->session->set_flashdata('error', $pesan); redirect('akun/perusahaan'); };
         if ( ! $row) { $gagal('Akun Anda belum tertaut ke entri direktori pengembang.'); return; }
+
+        // Bukti kepemilikan WAJIB, sejajar dengan update_profile()/update_pengembang_profile()
+        // sesudah temuan pentest 28 Des 2026 (PR #151/#152/#153): data di sini langsung tayang
+        // di direktori publik pengembang - sesi yang dibajak sebelumnya bisa mengubah alamat,
+        // kontak, dan foto profil tanpa tahu password sama sekali. Bucket rate limit yang SAMA
+        // dengan dua endpoint itu ('profile_password'): sama-sama verifikasi sandi akun sendiri.
+        $user_id = (int) $this->get_user_id();
+        $konteks_laju = ['account_id' => $user_id];
+        $rate = $this->rate_limit_inspect('profile_password', $konteks_laju);
+        if (empty($rate['success']) || empty($rate['allowed'])) {
+            $this->rate_limit_reject($rate, 'Terlalu banyak percobaan password salah. Coba lagi nanti.');
+            return;
+        }
+        $current_password = (string) $this->input->post('current_password');
+        $user = $this->Auth_model->find_by_id($user_id);
+        $valid_password = $user && (empty($user->kata_sandi)
+            || password_verify($current_password, (string) $user->kata_sandi));
+        $this->load->library('sensitive_buffer');
+        $this->sensitive_buffer->wipe($current_password);
+        if (isset($_POST['current_password'])) {
+            $this->sensitive_buffer->wipe($_POST['current_password']);
+        }
+        if (!$valid_password) {
+            $this->rate_limit_hit('profile_password', $konteks_laju);
+            $this->catat_audit('profil_pengembang_ditolak', 'Verifikasi sandi untuk perubahan Profil Perusahaan gagal', 'usr_akun', (string) $user_id);
+            $gagal('Password saat ini salah.');
+            return;
+        }
 
         $this->load->helper('srp2');
         $masukan = [];
