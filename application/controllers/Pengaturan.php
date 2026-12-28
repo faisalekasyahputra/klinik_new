@@ -250,6 +250,34 @@ class Pengaturan extends MY_Controller {
             return;
         }
 
+        // Bukti kepemilikan WAJIB, sejajar dengan update_profile() sesudah temuan pentest 28 Des
+        // 2026 (PR #151/#152): data perusahaan di sini tampil di direktori publik pengembang -
+        // sesi yang dibajak sebelumnya bisa mengubahnya tanpa tahu password sama sekali. Bucket
+        // rate limit yang SAMA dengan update_profile() ('profile_password'): sama-sama verifikasi
+        // sandi akun sendiri, bukan dua hal berbeda yang kebetulan mirip.
+        $konteks_laju = ['account_id' => (int) $user_id];
+        $rate = $this->rate_limit_inspect('profile_password', $konteks_laju);
+        if (empty($rate['success']) || empty($rate['allowed'])) {
+            $this->rate_limit_reject($rate, 'Terlalu banyak percobaan password salah. Coba lagi nanti.');
+            return;
+        }
+        $current_password = (string) $this->input->post('current_password');
+        $user = $this->Auth_model->find_by_id($user_id);
+        $valid_password = $user && (empty($user->kata_sandi)
+            || password_verify($current_password, (string) $user->kata_sandi));
+        $this->load->library('sensitive_buffer');
+        $this->sensitive_buffer->wipe($current_password);
+        if (isset($_POST['current_password'])) {
+            $this->sensitive_buffer->wipe($_POST['current_password']);
+        }
+        if (!$valid_password) {
+            $this->rate_limit_hit('profile_password', $konteks_laju);
+            $this->catat_audit('profil_pengembang_ditolak', 'Verifikasi sandi untuk perubahan data pengembang gagal', 'usr_akun', (string) $user_id);
+            $this->session->set_flashdata('error', 'Password saat ini salah.');
+            redirect('akun/profil');
+            return;
+        }
+
         // order_by SAMA dengan yang dipakai profil() saat merender form. Tanpa ini
         // baris yang DICEK dan baris yang DITULIS bisa berbeda begitu satu user
         // punya lebih dari satu baris pengajuan.
@@ -373,6 +401,14 @@ class Pengaturan extends MY_Controller {
             return;
         }
 
+        // Nama slug SENGAJA beda dari srp2_profil_diubah_pengembang (milik simpan_perusahaan(),
+        // menulis ke srp2_direktori_pengembang) - endpoint ini menulis ke srp2_pengajuan, tabel
+        // yang berbeda, jadi dicatat terpisah meski keduanya sama-sama "profil pengembang".
+        $nama_untuk_log = $data['nama_perusahaan'] ?? $pengajuan->nama_perusahaan;
+        $this->catat_audit('profil_pengembang_diubah',
+            'Memperbarui data pengembang "' . $nama_untuk_log . '"' . ($tersinkron ? ' (tersinkron ke direktori publik)' : ''),
+            'srp2_pengajuan', (string) $pengajuan->id, ['kolom' => array_keys($data)]);
+
         $this->session->set_flashdata('success', $tersinkron
             ? 'Data pengembang berhasil diperbarui - perubahan juga tampil di profil publik Anda.'
             : 'Data pengembang berhasil diperbarui!');
@@ -416,6 +452,9 @@ class Pengaturan extends MY_Controller {
             'row'     => $row,
             'wilayah' => $row && $row->kabupaten_id
                 ? $this->db->select('nama')->get_where('kabupaten', ['id' => (int) $row->kabupaten_id])->row('nama') : NULL,
+            // Dipakai view untuk menyembunyikan field current_password pada akun login-Google
+            // tanpa password sama sekali - sejalan dengan akun/profil dan akun/update_pengembang.
+            'user'    => $this->Auth_model->find_by_id($this->get_user_id()),
         ]);
     }
 
@@ -425,6 +464,34 @@ class Pengaturan extends MY_Controller {
         $row = $this->direktori_milik_saya();
         $gagal = function ($pesan) { $this->session->set_flashdata('error', $pesan); redirect('akun/perusahaan'); };
         if ( ! $row) { $gagal('Akun Anda belum tertaut ke entri direktori pengembang.'); return; }
+
+        // Bukti kepemilikan WAJIB, sejajar dengan update_profile()/update_pengembang_profile()
+        // sesudah temuan pentest 28 Des 2026 (PR #151/#152/#153): data di sini langsung tayang
+        // di direktori publik pengembang - sesi yang dibajak sebelumnya bisa mengubah alamat,
+        // kontak, dan foto profil tanpa tahu password sama sekali. Bucket rate limit yang SAMA
+        // dengan dua endpoint itu ('profile_password'): sama-sama verifikasi sandi akun sendiri.
+        $user_id = (int) $this->get_user_id();
+        $konteks_laju = ['account_id' => $user_id];
+        $rate = $this->rate_limit_inspect('profile_password', $konteks_laju);
+        if (empty($rate['success']) || empty($rate['allowed'])) {
+            $this->rate_limit_reject($rate, 'Terlalu banyak percobaan password salah. Coba lagi nanti.');
+            return;
+        }
+        $current_password = (string) $this->input->post('current_password');
+        $user = $this->Auth_model->find_by_id($user_id);
+        $valid_password = $user && (empty($user->kata_sandi)
+            || password_verify($current_password, (string) $user->kata_sandi));
+        $this->load->library('sensitive_buffer');
+        $this->sensitive_buffer->wipe($current_password);
+        if (isset($_POST['current_password'])) {
+            $this->sensitive_buffer->wipe($_POST['current_password']);
+        }
+        if (!$valid_password) {
+            $this->rate_limit_hit('profile_password', $konteks_laju);
+            $this->catat_audit('profil_pengembang_ditolak', 'Verifikasi sandi untuk perubahan Profil Perusahaan gagal', 'usr_akun', (string) $user_id);
+            $gagal('Password saat ini salah.');
+            return;
+        }
 
         $this->load->helper('srp2');
         $masukan = [];

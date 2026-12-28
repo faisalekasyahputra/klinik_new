@@ -411,6 +411,19 @@ $petunjuk = 'mt-1 text-xs text-gray-500 dark:text-brand-muted';
             <form action="<?= base_url('akun/update_pengembang') ?>" method="POST" class="mt-3 space-y-4">
                 <input type="hidden" name="<?= $this->security->get_csrf_token_name(); ?>" value="<?= $this->security->get_csrf_hash(); ?>">
 
+                <?php if ( ! empty($user->kata_sandi)): ?>
+                <div x-data="{ lihatSandiDev: false }">
+                    <label for="sandi-sekarang-dev" class="<?= $label ?>">Password saat ini</label>
+                    <div class="relative max-w-sm">
+                        <input :type="lihatSandiDev ? 'text' : 'password'" id="sandi-sekarang-dev" name="current_password" autocomplete="current-password" required class="<?= $isian ?> pr-10">
+                        <button type="button" @click="lihatSandiDev = !lihatSandiDev" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :aria-label="lihatSandiDev ? 'Sembunyikan sandi' : 'Tampilkan sandi'">
+                            <i class="ph" :class="lihatSandiDev ? 'ph-eye-slash' : 'ph-eye'"></i>
+                        </button>
+                    </div>
+                    <p class="<?= $petunjuk ?>">Wajib diisi untuk menyimpan perubahan data perusahaan (temuan pentest 28 Des 2026).</p>
+                </div>
+                <?php endif; ?>
+
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
                         <label class="<?= $label ?>"><?= srp2_label_medan()['nama_perusahaan'] ?></label>
