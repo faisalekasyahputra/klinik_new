@@ -215,24 +215,29 @@ $petunjuk = 'mt-1 text-xs text-gray-500 dark:text-brand-muted';
                     <?php endif; ?>
                 </div>
 
-                <div class="border-t border-gray-100 pt-3 dark:border-white/5">
-                    <p class="text-sm font-bold text-gray-800 dark:text-white">Ganti Password</p>
+                <?php if ( ! empty($user->kata_sandi)): ?>
+                <div class="border-t border-gray-100 pt-3 dark:border-white/5" x-data="{ lihatSekarang: false }">
+                    <p class="text-sm font-bold text-gray-800 dark:text-white">Konfirmasi Password</p>
                     <?php if ( ! empty($pesan_ganti_sandi)): ?>
                     <p class="mt-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"><?= html_escape($pesan_ganti_sandi) ?></p>
                     <?php endif; ?>
-                    <p class="<?= $petunjuk ?>">Kosongkan kalau tidak ingin mengubah. Minimal 8 karakter, ada huruf besar, angka, dan simbol.</p>
-                    <div class="mt-2 grid items-start gap-x-4 gap-y-3 sm:grid-cols-3" x-data="{ lihatSekarang: false, lihatBaru: false, lihatUlang: false }">
-                        <?php if ( ! empty($user->kata_sandi)): ?>
-                        <div>
-                            <label for="sandi-sekarang" class="<?= $label ?>">Password saat ini</label>
-                            <div class="relative">
-                                <input :type="lihatSekarang ? 'text' : 'password'" id="sandi-sekarang" name="current_password" autocomplete="current-password" class="<?= $isian ?> pr-10">
-                                <button type="button" @click="lihatSekarang = !lihatSekarang" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :aria-label="lihatSekarang ? 'Sembunyikan sandi' : 'Tampilkan sandi'">
-                                    <i class="ph" :class="lihatSekarang ? 'ph-eye-slash' : 'ph-eye'"></i>
-                                </button>
-                            </div>
+                    <p class="<?= $petunjuk ?>">Wajib diisi untuk menyimpan perubahan apa pun di halaman ini - termasuk sekadar nama atau nomor HP (temuan pentest 28 Des 2026: sesi yang dibajak sebelumnya bisa mengubah profil tanpa tahu password).</p>
+                    <div class="mt-2 max-w-sm">
+                        <label for="sandi-sekarang" class="<?= $label ?>">Password saat ini</label>
+                        <div class="relative">
+                            <input :type="lihatSekarang ? 'text' : 'password'" id="sandi-sekarang" name="current_password" autocomplete="current-password" required class="<?= $isian ?> pr-10">
+                            <button type="button" @click="lihatSekarang = !lihatSekarang" class="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" :aria-label="lihatSekarang ? 'Sembunyikan sandi' : 'Tampilkan sandi'">
+                                <i class="ph" :class="lihatSekarang ? 'ph-eye-slash' : 'ph-eye'"></i>
+                            </button>
                         </div>
-                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php endif; ?>
+
+                <div class="border-t border-gray-100 pt-3 dark:border-white/5" x-data="{ lihatBaru: false, lihatUlang: false }">
+                    <p class="text-sm font-bold text-gray-800 dark:text-white">Ganti Password</p>
+                    <p class="<?= $petunjuk ?>">Kosongkan kedua isian di bawah kalau tidak ingin mengubah password. Minimal 8 karakter, ada huruf besar, angka, dan simbol.</p>
+                    <div class="mt-2 grid items-start gap-x-4 gap-y-3 sm:grid-cols-2">
                         <div>
                             <label for="sandi-baru" class="<?= $label ?>">Password baru</label>
                             <div class="relative">
