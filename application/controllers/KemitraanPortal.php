@@ -1187,14 +1187,11 @@ class KemitraanPortal extends Public_Controller
             $this->lepas_pendaftaran();
         }
 
-        // Sama seperti simpan() - lihat komentar lengkap di sana. Mahasiswa
-        // yang membetulkan nama kampusnya lewat sunting ini juga ikut
-        // memperbarui nama akunnya, bukan cuma baris pendaftarannya.
-        if ($row->jenis === 'kkn') {
-            $nama_kampus = $this->input->post('instansi_asal', TRUE);
-            $this->db->where('id', $this->get_user_id())->update('usr_akun', ['nama' => $nama_kampus]);
-            $this->session->set_userdata('name', $nama_kampus);
-        }
+        // Efek samping "nama akun ikut berubah" DICABUT 28 Des 2026 (temuan pentest, sejalan
+        // dengan PR #151-#153): formulir ini bukan formulir ganti profil, dan sebelumnya menulis
+        // usr_akun.nama tanpa verifikasi current_password sama sekali - jalan belakang untuk
+        // persis masalah yang baru ditutup di Pengaturan::update_profile(). Nama akun sekarang
+        // HANYA bisa diubah lewat Profil Saya.
 
         $this->session->set_flashdata('success', 'Pendaftaran diperbarui.');
         redirect('KemitraanPortal/pendaftaran/' . (int) $row->id);
@@ -1399,19 +1396,11 @@ class KemitraanPortal extends Public_Controller
             $this->lepas_pendaftaran();
         }
 
-        /* KKN mendaftarkan kampus - nama akun disamakan dengan Nama
-           Universitas yang baru diisi (keputusan user 21 Agt 2026), supaya
-           "Terkirim atas nama akun" dan Profil Saya menunjukkan nama
-           kampus, bukan nama demo generik akunnya. Sesi DIPERBARUI
-           SEKALIGUS (bukan cuma DB) - halaman berikutnya (redirect ke
-           /akun) langsung memakai nama baru tanpa perlu login ulang.
-           Magang TIDAK ikut: akun magang tetap milik satu mahasiswa,
-           bukan kampusnya. */
-        if ($jenis === 'kkn') {
-            $nama_kampus = $this->input->post('instansi_asal', TRUE);
-            $this->db->where('id', $this->get_user_id())->update('usr_akun', ['nama' => $nama_kampus]);
-            $this->session->set_userdata('name', $nama_kampus);
-        }
+        // Efek samping "nama akun ikut disamakan dengan Nama Universitas" DICABUT 28 Des 2026
+        // (temuan pentest, sejalan dengan PR #151-#153): formulir pendaftaran KKN bukan formulir
+        // ganti profil, dan sebelumnya menulis usr_akun.nama tanpa verifikasi current_password
+        // sama sekali - jalan belakang untuk persis masalah yang baru ditutup di
+        // Pengaturan::update_profile(). Nama akun sekarang HANYA bisa diubah lewat Profil Saya.
 
         $pesan = 'Pendaftaran ' . strtoupper($jenis) . ' berhasil dikirim. Cek status pendaftaran di halaman akun Anda.';
 
